@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { rateLimit } from '@/lib/ai/rate-limit';
 import { z } from 'zod';
 import { generateJSON } from '@/lib/ai/llm';
 import { SplashSpecSchema, type SplashSpec } from '@/lib/ai/splash-spec';
@@ -13,6 +14,8 @@ const RequestSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const limited = rateLimit(request);
+  if (limited) return limited;
   let body: unknown;
   try {
     body = await request.json();

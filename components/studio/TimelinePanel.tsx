@@ -33,8 +33,8 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
   const [width, setWidth] = useState(900);
   const [zoom, setZoom] = useState(1);
   const [snapAt, setSnapAt] = useState<number | null>(null);
-  // "Main" hides locked backdrop / intro / outro layers so the timeline shows what people edit.
-  const [showAll, setShowAll] = useState(false);
+  // Default "All layers"; "Main" hides locked backdrop / intro / outro layers so the timeline shows what people edit.
+  const [showAll, setShowAll] = useState(true);
   const drag = useRef<{ id: string; mode: DragMode; x: number; start: number; duration: number; moved: boolean } | null>(null);
   const scrubbing = useRef(false);
 
