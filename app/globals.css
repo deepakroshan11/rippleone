@@ -929,38 +929,56 @@ code, pre {
 .cw-pop.sheet .cw-swatches button { width: 28px; height: 28px; }
 @media (prefers-reduced-motion: reduce) { .cw-pop { animation: none; } }
 
-/* ---------- RippleOne launch splash (components/shell/LaunchSplash.tsx) ---------- */
+/* ---------- RippleOne launch splash (components/shell/LaunchSplash.tsx) ----------
+   Only transform and opacity are animated, so the browser runs it on the compositor
+   and it stays smooth while the page underneath is still loading. */
 html[data-launch="off"] .ls { display: none; }
-.ls { position: fixed; inset: 0; z-index: 1000; cursor: pointer; --rx: 50%;
-  /* centre of the logo: half the height of the title, tagline and the two gaps above the middle */
-  --ry: calc(50% - (clamp(56px, 10vw, 112px) + clamp(15px, 1.5vw, 18px) * 1.6 + 2 * clamp(14px, 2.4vh, 24px)) / 2);
-  --ls-brown: #3A2E25; --ls-beige: #F1E6D6; --ls-cream: #FFFAF4; --ls-ink: #2B2620; }
+.ls { position: fixed; inset: 0; z-index: 1000; cursor: pointer; overflow: hidden; background: #3A2E25;
+  --ls-brown: #3A2E25; --ls-beige: #F1E6D6; --ls-cream: #FFFAF4; --ls-ink: #2B2620;
+  --ls-logo: clamp(56px, 8vw, 88px); --ls-gap: clamp(14px, 2.4vh, 24px);
+  /* centre of the logo: the column is centred, the logo sits at its top */
+  --ls-ry: calc(50% - (clamp(56px, 10vw, 112px) + clamp(15px, 1.5vw, 18px) * 1.6 + 2 * var(--ls-gap)) / 2); }
 .ls-layer { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: clamp(14px, 2.4vh, 24px); padding: 0 16px; }
-.ls-a { background: var(--ls-brown); color: var(--ls-cream); }
-.ls-b { background: var(--ls-beige); color: var(--ls-ink); clip-path: circle(0 at var(--rx) var(--ry));
-  animation: ls-ripple 900ms cubic-bezier(.55,0,.3,1) 2100ms forwards; }
-.ls-logo { width: clamp(56px, 8vw, 88px); height: clamp(56px, 8vw, 88px); overflow: visible; }
-.ls-ring { fill: none; stroke: currentColor; stroke-width: 13; stroke-dasharray: 101; }
-.ls-dot { fill: currentColor; transform-box: fill-box; transform-origin: center; }
+  gap: var(--ls-gap); padding: 0 16px; }
+.ls-a { color: var(--ls-cream); }
+/* once the wave covers everything the brown is no longer needed (the wave later fades into the page) */
+.ls.is-wave-done, .ls.is-handoff { background: transparent; }
+.ls-wave { position: absolute; left: 50%; top: var(--ls-ry); width: 300vmax; height: 300vmax; margin: -150vmax 0 0 -150vmax;
+  border-radius: 50%; background: var(--ls-beige); transform: scale(0); will-change: transform;
+  animation: ls-wave 950ms cubic-bezier(.5,0,.3,1) 2150ms forwards; }
+.ls-b { color: var(--ls-ink); }
+/* The wave runs behind the content; each piece turns from cream to ink as the beige reaches it. */
+.ls-b > * { opacity: 0; animation: ls-show 180ms ease-out forwards; }
+.ls-b .ls-logo { animation-delay: 2250ms; }
+.ls-b .ls-title { animation-delay: 2330ms; }
+.ls-b .ls-tag { animation-delay: 2390ms; }
+.ls-a .ls-logo { animation: ls-hide 180ms ease-out 2250ms forwards; }
+.ls-a .ls-title { animation: ls-hide 180ms ease-out 2330ms forwards; }
+.ls-logo { position: relative; display: block; width: var(--ls-logo); height: var(--ls-logo); flex-shrink: 0; }
+.ls-ring { position: absolute; inset: 0; border-radius: 50%; border: calc(var(--ls-logo) * .13) solid currentColor; }
+.ls-dot { position: absolute; inset: 29%; border-radius: 50%; background: currentColor; }
 .ls-title { font-family: var(--font-serif); font-weight: 400; font-size: clamp(56px, 10vw, 112px); line-height: 1; letter-spacing: -0.01em; white-space: nowrap; }
 .ls-tag { font-family: var(--font-sans); font-size: clamp(15px, 1.5vw, 18px); line-height: 1.6; }
 .ls-a .ls-tag { color: rgba(255,250,244,.62); }
 .ls-b .ls-tag { color: var(--color-text-secondary); }
+/* 1) letters, quick and one after another  2) tagline  3) outer ring  4) centre dot  5) beige wave from the dot */
 .ls-a .ls-title span { display: inline-block; opacity: 0; animation: ls-letter 380ms cubic-bezier(.2,.8,.2,1) forwards; }
-.ls-a .ls-tag { opacity: 0; animation: ls-fade 400ms ease-out 850ms forwards; }
-.ls-a .ls-ring { stroke-dashoffset: 101; opacity: 0; animation: ls-ring 620ms cubic-bezier(.45,0,.2,1) 1200ms forwards; }
-.ls-a .ls-dot { transform: scale(0); animation: ls-dot 320ms cubic-bezier(.3,1.6,.5,1) 1850ms forwards; }
+.ls-a .ls-tag { opacity: 0; animation: ls-fade 400ms ease-out 850ms forwards, ls-hide 180ms ease-out 2390ms forwards; }
+.ls-a .ls-ring { opacity: 0; transform: scale(.55) rotate(-90deg); animation: ls-ring 620ms cubic-bezier(.2,.9,.25,1.15) 1200ms forwards; }
+.ls-a .ls-dot { transform: scale(0); animation: ls-dot 340ms cubic-bezier(.3,1.6,.5,1) 1850ms forwards; }
 .ls-skip { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
   font: 500 12px var(--font-sans); letter-spacing: .04em; color: rgba(255,250,244,.5); opacity: 0; animation: ls-fade 400ms ease-out 1000ms forwards; }
-.ls.is-handoff .ls-skip { display: none; }
+.ls.is-wave-done .ls-skip { color: rgba(43,38,32,.4); }
+.ls.is-handoff .ls-a, .ls.is-handoff .ls-skip { visibility: hidden; }
 .ls.is-handoff { pointer-events: none; }
 .ls.is-out { opacity: 0; transition: opacity 280ms ease-out; }
 @keyframes ls-letter { from { opacity: 0; transform: translateY(35%); } to { opacity: 1; transform: none; } }
 @keyframes ls-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes ls-ring { 0% { opacity: 1; stroke-dashoffset: 101; } 100% { opacity: 1; stroke-dashoffset: 0; } }
+@keyframes ls-ring { to { opacity: 1; transform: none; } }
 @keyframes ls-dot { to { transform: scale(1); } }
-@keyframes ls-ripple { to { clip-path: circle(150vmax at var(--rx) var(--ry)); } }
+@keyframes ls-wave { to { transform: scale(1); } }
+@keyframes ls-show { to { opacity: 1; } }
+@keyframes ls-hide { from { opacity: 1; } to { opacity: 0; } }
 
 /* While the splash is up, the real heading and logo wait underneath; at the hand-off the rest of the page eases in. */
 html:not([data-launch="off"]) body:has(.ls) :is(.ah-title, .ah-sub, .shell-mark) { visibility: hidden; }
@@ -969,3 +987,5 @@ body:has(.ls.is-handoff) .shell-side { animation: ls-side 800ms cubic-bezier(.2,
 body:has(.ls.is-handoff) :is(.ah-hero > :not(.ah-title):not(.ah-sub), .ah-hero ~ *, .shell-mnav) { animation: ls-rise 800ms cubic-bezier(.2,.8,.2,1) 120ms both; }
 @keyframes ls-side { from { transform: translateX(-100%); } }
 @keyframes ls-rise { from { opacity: 0; transform: translateY(18px); } }
+
+.tgrid-more { display: flex; justify-content: center; padding: 22px 0 8px; }

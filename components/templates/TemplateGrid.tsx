@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type ComponentType } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Clapperboard, Gamepad2, Gem, GraduationCap, HeartPulse, MessageCircle, Music, PartyPopper,
@@ -76,9 +76,18 @@ function TemplateCard({ t }: { t: LibraryTemplate }) {
   );
 }
 
+/** Cards are rendered in batches: building all ~280 live previews at once froze the page for seconds. */
+const PAGE = 24;
+
 export function TemplateGrid({ templates, centeredChips = false, search = false }: Props) {
   const [active, setActive] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(PAGE);
+  // Back to the first batch whenever the filter changes.
+  const filterKey = `${active ?? ''}|${query}`;
+  const [seenKey, setSeenKey] = useState(filterKey);
+  if (seenKey !== filterKey) { setSeenKey(filterKey); setLimit(PAGE); }
+  const sentinel = useRef<HTMLDivElement>(null);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -86,6 +95,18 @@ export function TemplateGrid({ templates, centeredChips = false, search = false 
       (!active || t.category === active) &&
       (!q || t.name.toLowerCase().includes(q) || t.category.toLowerCase().includes(q) || t.tags.some(tag => tag.includes(q))));
   }, [templates, active, query]);
+  const more = shown.length > limit;
+
+  // Load the next batch shortly before the end of the grid scrolls into view.
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || !more) return;
+    const io = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) setLimit(l => l + PAGE);
+    }, { rootMargin: '800px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [more, limit]);
 
   return (
     <div className="tgrid-wrap">
@@ -114,9 +135,16 @@ export function TemplateGrid({ templates, centeredChips = false, search = false 
       {shown.length === 0 ? (
         <div className="empty-state">No templates match — try another word, or just describe your app.</div>
       ) : (
-        <div className="tgrid">
-          {shown.map(t => <TemplateCard key={t.slug} t={t} />)}
-        </div>
+        <>
+          <div className="tgrid">
+            {shown.slice(0, limit).map(t => <TemplateCard key={t.slug} t={t} />)}
+          </div>
+          {more && (
+            <div ref={sentinel} className="tgrid-more">
+              <button type="button" className="chip" onClick={() => setLimit(l => l + PAGE)}>Show more templates</button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

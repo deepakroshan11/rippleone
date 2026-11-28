@@ -6,18 +6,20 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
  * RippleOne's own launch splash, shown on the home page once per browser tab.
  *
  * Brown screen → the letters of "RippleOne" come in one by one → the outer ring
- * draws itself → the centre dot pops in and a beige ripple spreads from it →
- * the title glides into the real home-page heading and the logo into the sidebar.
+ * comes in → the centre dot pops in and a beige wave spreads from it → the title
+ * glides into the real home-page heading and the logo into the sidebar.
  *
- * The intro is pure CSS so it starts on first paint, before hydration. The
- * hand-off measures the real page elements, so it lines up at any screen size.
- * Whether to show it is decided by the inline script in app/layout.tsx, which
- * sets <html data-launch="off"> for return visits, other pages and reduced motion.
+ * The intro is pure CSS (transform + opacity only) so it starts on first paint and
+ * stays smooth while the page underneath is still loading. The hand-off waits for
+ * the wave to finish, then measures the real page elements so it lines up at any
+ * screen size. Whether to show it is decided by the head script in app/layout.tsx
+ * (lib/shell/launch.ts): <html data-launch="off"> for return visits, other pages
+ * and reduced motion.
  */
 
 const TITLE = 'RippleOne';
 const TAGLINE = 'The Splash Screen Agent';
-const HANDOFF_AT = 3050;
+const HOLD_MS = 250;      // beige moment after the wave, before the hand-off
 const HANDOFF_MS = 850;
 const EASE = 'cubic-bezier(.65,0,.25,1)';
 
@@ -26,17 +28,17 @@ const isOff = () => document.documentElement.dataset.launch === 'off';
 
 function Logo() {
   return (
-    <svg className="ls-logo" viewBox="0 0 100 100" aria-hidden="true">
-      <circle className="ls-ring" cx="50" cy="50" r="43.5" pathLength={100} transform="rotate(-90 50 50)" />
-      <circle className="ls-dot" cx="50" cy="50" r="21" />
-    </svg>
+    <span className="ls-logo" aria-hidden="true">
+      <i className="ls-ring" />
+      <i className="ls-dot" />
+    </span>
   );
 }
 
 export function LaunchSplash() {
   // Server render: always included (the head script hides it with CSS when not wanted).
   const off = useSyncExternalStore(noSubscribe, isOff, () => false);
-  const [phase, setPhase] = useState<'play' | 'handoff' | 'out' | 'done'>('play');
+  const [phase, setPhase] = useState<'play' | 'wave-done' | 'handoff' | 'out' | 'done'>('play');
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -44,16 +46,18 @@ export function LaunchSplash() {
     const el = root.current;
     if (!el) return;
     const timers: number[] = [];
-    let finished = false;
+    let state: 'play' | 'handoff' | 'finished' = 'play';
 
     const finish = () => {
-      if (finished) return;
-      finished = true;
+      if (state === 'finished') return;
+      state = 'finished';
       document.documentElement.dataset.launch = 'off';
       setPhase('done');
     };
 
     const handoff = () => {
+      if (state !== 'play') return;
+      state = 'handoff';
       setPhase('handoff');
       const fly = (from: string, to: string, byFont: boolean) => {
         const a = el.querySelector<HTMLElement>(from);
@@ -62,8 +66,8 @@ export function LaunchSplash() {
         const ra = a.getBoundingClientRect();
         const rb = b?.getBoundingClientRect();
         if (!b || !rb || !rb.width) {
-          // No target on this screen (e.g. phones have no sidebar): shrink away.
-          a.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.5)' }], { duration: 500, easing: EASE, fill: 'forwards' });
+          // No target on this screen (phones have no sidebar): shrink away.
+          a.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.5)' }], { duration: 450, easing: EASE, fill: 'forwards' });
           return;
         }
         const s = byFont
@@ -76,31 +80,38 @@ export function LaunchSplash() {
       fly('.ls-b .ls-title', '.ah-title', true);
       fly('.ls-b .ls-tag', '.ah-sub', true);
       fly('.ls-b .ls-logo', '.shell-mark', false);
-      el.querySelector<HTMLElement>('.ls-b')?.animate(
-        [{ backgroundColor: 'rgb(241, 230, 214)' }, { backgroundColor: 'rgba(241, 230, 214, 0)' }],
-        { duration: 600, delay: 200, easing: 'ease-out', fill: 'forwards' },
-      );
+      // The beige fades into the page's own Floral White.
+      el.querySelector<HTMLElement>('.ls-wave')?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, delay: 150, easing: 'ease-out', fill: 'forwards' });
       timers.push(window.setTimeout(finish, HANDOFF_MS + 60));
     };
 
+    // Hand off only once the wave has really finished. If the page took longer to load
+    // than the intro, this resolves straight away and the hand-off starts now.
+    const wave = el.querySelector<HTMLElement>('.ls-wave')?.getAnimations()[0];
+    const afterWave = () => {
+      if (state !== 'play') return;
+      setPhase('wave-done');
+      timers.push(window.setTimeout(handoff, HOLD_MS));
+    };
+    if (wave) wave.finished.then(afterWave, () => {});
+    else timers.push(window.setTimeout(afterWave, 3100));
+
     const skip = () => {
-      if (finished) return;
+      if (state !== 'play') return;
+      state = 'finished';
       timers.forEach(clearTimeout);
       setPhase('out');
-      timers.push(window.setTimeout(finish, 300));
+      timers.push(window.setTimeout(() => { document.documentElement.dataset.launch = 'off'; setPhase('done'); }, 300));
     };
-
-    // The CSS intro started at first paint, which can be well before hydration (slow
-    // networks, dev mode). Time the hand-off from the ripple animation's own clock.
-    const ripple = el.querySelector('.ls-b')?.getAnimations()[0];
-    const now = Number(document.timeline.currentTime ?? 0);
-    const started = ripple?.startTime != null ? Number(ripple.startTime) : now;
-    timers.push(window.setTimeout(handoff, Math.max(0, started + HANDOFF_AT - now)));
-    window.addEventListener('keydown', skip);
+    // Only deliberate keys skip: shortcuts (e.g. starting a screen recording) must not.
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) skip();
+    };
+    window.addEventListener('keydown', onKey);
     el.addEventListener('pointerdown', skip);
     return () => {
       timers.forEach(clearTimeout);
-      window.removeEventListener('keydown', skip);
+      window.removeEventListener('keydown', onKey);
       el.removeEventListener('pointerdown', skip);
     };
   }, [off]);
@@ -109,6 +120,7 @@ export function LaunchSplash() {
 
   return (
     <div ref={root} className={`ls is-${phase}`} role="presentation">
+      <div className="ls-wave" aria-hidden="true" />
       <div className="ls-layer ls-a" aria-hidden="true">
         <Logo />
         <div className="ls-title">
