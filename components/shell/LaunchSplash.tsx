@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 /**
- * RippleOne's own launch splash, shown on the home page once per browser tab.
+ * RippleOne's own launch splash, shown on every full load of the home page.
  *
  * Brown screen → the letters of "RippleOne" come in one by one → the outer ring
  * comes in → the centre dot pops in and a beige wave spreads from it → the title
