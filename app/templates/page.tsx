@@ -14,7 +14,7 @@ export default function TemplatesPage() {
       <header className="page-head">
         <div>
           <h1 className="page-title">Templates</h1>
-          <p className="page-sub">{SPLASH_LIBRARY.length} animated splash screens, each in 5 colourways. Hover to play, click to customise.</p>
+          <p className="page-sub">Animated splash screens, each in 5 colourways. Hover to play, tap ⤢ for full screen, click to customise.</p>
         </div>
       </header>
       <TemplateGrid templates={SPLASH_LIBRARY} search />

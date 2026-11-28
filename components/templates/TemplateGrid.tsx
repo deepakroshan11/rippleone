@@ -110,7 +110,6 @@ export function TemplateGrid({ templates, centeredChips = false, search = false 
 
       <div className="tgrid-head">
         <span>{active ? CATEGORY_CHIPS.find(c => c.category === active)?.label : 'Templates'}</span>
-        <span className="count-pill">{shown.length}</span>
       </div>
       {shown.length === 0 ? (
         <div className="empty-state">No templates match — try another word, or just describe your app.</div>
