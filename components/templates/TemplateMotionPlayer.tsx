@@ -97,6 +97,23 @@ export function TemplateMotionPlayer({
     };
   }, [isPlaying, loop, project.duration]);
 
+  // Touch screens have no hover: autoplay cards while they are on screen, pause when scrolled away.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!autoplayOnHover || !el || typeof IntersectionObserver === 'undefined') return;
+    if (!window.matchMedia('(hover: none)').matches) return;
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        startTimeRef.current = null;
+        setIsPlaying(true);
+      } else {
+        setIsPlaying(false);
+      }
+    }, { threshold: 0.6 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [autoplayOnHover]);
+
   const handleMouseEnter = () => {
     if (autoplayOnHover) {
       setCurrentTime(0);
