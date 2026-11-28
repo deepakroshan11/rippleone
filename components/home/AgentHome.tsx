@@ -112,28 +112,28 @@ const CSS = `
 .ah-hero { max-width: 660px; margin: 0 auto; padding: 13vh 16px 8px; text-align: center; }
 .ah-title { font-family: var(--font-serif); font-weight: 400; font-size: 72px; line-height: 1; letter-spacing: -0.01em; }
 .ah-sub { margin-top: 14px; font-size: 16px; color: var(--color-text-secondary); }
-.ah-composer { margin-top: 30px; text-align: left; background: #fff; border: 1px solid var(--color-border); border-radius: 18px;
+.ah-composer { margin-top: 30px; text-align: left; background: var(--color-bg-card); border: 1px solid var(--color-border); border-radius: 18px;
   box-shadow: var(--shadow-md); padding: 14px 14px 10px; transition: border-color .15s, box-shadow .15s; }
-.ah-composer:focus-within { border-color: rgba(0,0,0,.16); box-shadow: var(--shadow-lg); }
+.ah-composer:focus-within { border-color: var(--color-border-active); box-shadow: var(--shadow-lg); }
 .ah-composer textarea { width: 100%; border: 0; outline: 0; resize: none; font: inherit; font-size: 15px; line-height: 1.5;
   color: var(--color-text-primary); background: transparent; padding: 2px 4px; }
-.ah-composer textarea::placeholder { color: #A1A1A6; }
+.ah-composer textarea::placeholder { color: var(--color-text-faint); }
 .ah-bar { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
-.ah-tip { font-size: 11.5px; color: #AEAEB2; padding-left: 4px; }
+.ah-tip { font-size: 11.5px; color: var(--color-text-faint); padding-left: 4px; }
 .ah-right { display: flex; align-items: center; gap: 8px; }
 .ah-send { width: 32px; height: 32px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;
-  background: var(--color-text-primary); color: #fff; transition: transform .15s, background .15s; }
-.ah-send:hover:not(:disabled) { transform: scale(1.06); background: #000; }
-.ah-send:disabled { background: var(--color-bg-overlay); color: #AEAEB2; cursor: default; }
+  background: var(--color-text-primary); color: var(--color-bg-card); transition: transform .15s, background .15s; }
+.ah-send:hover:not(:disabled) { transform: scale(1.06); background: #1A1612; }
+.ah-send:disabled { background: var(--color-bg-overlay); color: var(--color-text-faint); cursor: default; }
 .ah-chat { margin-top: 26px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
 .ah-msg { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .ah-msg.user { align-items: flex-end; }
 .ah-bubble { max-width: 85%; padding: 9px 14px; border-radius: 16px; font-size: 14.5px; line-height: 1.45;
   background: var(--color-bg-elevated); color: var(--color-text-primary); }
-.ah-msg.user .ah-bubble { background: var(--color-text-primary); color: #fff; }
+.ah-msg.user .ah-bubble { background: var(--color-text-primary); color: var(--color-bg-card); }
 .ah-sugs { display: flex; flex-wrap: wrap; gap: 6px; }
 .ah-sugs button { font: inherit; font-size: 12.5px; padding: 6px 11px; border-radius: 999px; cursor: pointer;
-  border: 1px solid var(--color-border); background: #fff; color: var(--color-text-primary); }
+  border: 1px solid var(--color-border); background: var(--color-bg-card); color: var(--color-text-primary); }
 .ah-sugs button:hover { border-color: rgba(0,0,0,.25); }
 .ah-typing { display: inline-flex; gap: 4px; padding: 12px 14px; }
 .ah-typing span { width: 6px; height: 6px; border-radius: 50%; background: #AEAEB2; animation: ahdot 1s infinite; }

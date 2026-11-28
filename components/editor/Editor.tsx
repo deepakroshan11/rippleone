@@ -367,7 +367,7 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
       {/* ---------- stage + transport ---------- */}
       <main className="st-stage">
         {aiVariant && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', background: '#F3F8FF', borderBottom: '1px solid var(--line)', fontSize: 12.5 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', background: '#EEF3F8', borderBottom: '1px solid var(--line)', fontSize: 12.5 }}>
             <Sparkles size={14} color="#0A84FF" /> <b>AI preview</b> — not applied yet.
             <div style={{ flex: 1 }} />
             <button className="st-btn" onClick={() => setAiVariant(null)}>Discard</button>
