@@ -173,6 +173,7 @@ export const ProjectSchema = z.object({
   duration: z.number().min(500).max(30000),
   background: BackgroundSchema,
   layers: z.array(LayerSchema).max(80),
+  spec: z.any().optional(),
   camera: z.object({
     startZoom: z.number().min(0.2).max(5).optional(),
     endZoom: z.number().min(0.2).max(5).optional(),

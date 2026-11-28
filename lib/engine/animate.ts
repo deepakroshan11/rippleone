@@ -68,7 +68,8 @@ export function layerFrame(layer: Layer, time: number, pointer?: { x: number; y:
   const base = layer.opacity === undefined || (layer.opacity === 0 && !!an.enter) ? 1 : layer.opacity;
   const enter = an.enter || 'none';
   const enterDur = an.enterDuration || 600;
-  const exitDur = an.exitDuration || 400;
+  // An explicit 0 / 'none' means the layer stays to the very end (e.g. outro panels).
+  const exitDur = an.exitDuration === undefined ? 400 : an.exitDuration;
   const elapsed = time - start;
   const timeLeft = end - time;
   const easing = tl.easing || 'ease-out';
@@ -156,7 +157,7 @@ export function layerFrame(layer: Layer, time: number, pointer?: { x: number; y:
   }
 
   // ---- exit ----
-  if (timeLeft < exitDur) {
+  if (timeLeft < exitDur && an.exit !== 'none') {
     const exit = an.exit || 'fade';
     const k = 1 - timeLeft / exitDur;
     const q = curve('ease-in', k);

@@ -9,8 +9,13 @@ const ENTERS: AnimationType[] = ['none', 'pop', 'rise', 'blurIn', 'expand', 'zoo
   'grow', 'wipe', 'fade', 'scaleFade', 'slideUp', 'slideDown', 'slideLeft', 'slideRight', 'zoomIn', 'zoomOut', 'glow', 'glitch', 'typewriter'];
 const EXITS: AnimationType[] = ['none', 'fade', 'expand', 'zoomThrough', 'shrink', 'blurIn', 'slideUp', 'zoomOut', 'clearUp', 'clearDown', 'clearLeft', 'clearRight'];
 const IDLES: Array<IdleType | 'none'> = ['none', 'float', 'breathe', 'tilt', 'spin3d', 'spin', 'sway', 'bounce', 'ripple', 'orbit', 'shimmer'];
-const FONTS = [
+export const FONTS = [
   { value: 'Outfit, sans-serif', label: 'Outfit' },
+  { value: 'Syne, sans-serif', label: 'Syne' },
+  { value: '"Space Grotesk", sans-serif', label: 'Space Grotesk' },
+  { value: '"Playfair Display", Georgia, serif', label: 'Playfair Display' },
+  { value: 'Nunito, sans-serif', label: 'Nunito' },
+  { value: '"Bebas Neue", Impact, sans-serif', label: 'Bebas Neue' },
   { value: 'Inter, sans-serif', label: 'Inter' },
   { value: '-apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif', label: 'SF Pro' },
   { value: 'Georgia, "Times New Roman", serif', label: 'Georgia' },

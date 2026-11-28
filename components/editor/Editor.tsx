@@ -4,8 +4,9 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ChevronLeft, Download, Grid3x3, Hand, Layers as LayersIcon, Pause, Play, Plus, Redo2, Repeat, Save, SkipBack, SkipForward,
-  Sparkles, StepBack, StepForward, Undo2,
+  Sparkles, StepBack, StepForward, Undo2, Upload,
 } from 'lucide-react';
+import { ProjectSchema } from '@/lib/validation/project-schema';
 import type { Layer, Project, ProjectOperation } from '@/types/project';
 import { applyOperations } from '@/lib/engine/apply-operations';
 import {
@@ -17,6 +18,11 @@ import { TimelinePanel } from '@/components/studio/TimelinePanel';
 import { Inspector } from '@/components/studio/Inspector';
 import { ElementsPanel, LayersPanel } from '@/components/studio/LeftPanels';
 import { ExportDialog } from '@/components/studio/ExportDialog';
+import { DesignPanel } from '@/components/studio/DesignPanel';
+import { ContextBar } from '@/components/studio/ContextBar';
+import { buildProjectFromSpec } from '@/lib/ai/spec-builder';
+import { SplashSpecSchema, type SplashSpec } from '@/lib/ai/splash-spec';
+import { ICON_NAMES } from '@/lib/graphics/icon-data';
 
 interface EditorProps {
   initialProject: Project;
@@ -56,6 +62,50 @@ function reducer(s: State, a: Action): State {
   }
 }
 
+/**
+ * Keep the design (project.spec) in step with edits made to its layers — by the AI or by hand —
+ * so a later Design-panel change rebuilds *with* those edits instead of reverting them.
+ * Synced: name, tagline, background colour, title colour.
+ */
+function syncSpec(p: Project): Project {
+  const parsed = p.spec ? SplashSpecSchema.safeParse(p.spec) : null;
+  if (!parsed?.success) return p;
+  const spec = parsed.data;
+  const built = buildProjectFromSpec(spec);
+  const textOf = (proj: Project, name: string) => proj.layers.find(l => l.name === name && l.type === 'text') as (Layer & { props: { content: string; color: string } }) | undefined;
+  const next: SplashSpec = { ...spec, palette: { ...spec.palette } };
+  let changed = false;
+  const title = textOf(p, 'Brand Name'), builtTitle = textOf(built, 'Brand Name');
+  // Only when this layout shows the full name in the title (not e.g. the ticket-box split).
+  if (title && builtTitle && builtTitle.props.content.toUpperCase() === spec.appName.toUpperCase()
+      && title.props.content.toUpperCase() !== builtTitle.props.content.toUpperCase() && title.props.content.trim()) {
+    next.appName = title.props.content.trim().slice(0, 24); changed = true;
+  }
+  const tag = textOf(p, 'Tagline'), builtTag = textOf(built, 'Tagline');
+  if (tag && builtTag && spec.tagline && builtTag.props.content.toUpperCase() === spec.tagline.toUpperCase()
+      && tag.props.content.toUpperCase() !== builtTag.props.content.toUpperCase()) {
+    next.tagline = tag.props.content.trim().slice(0, 48); changed = true;
+  }
+  if (title && builtTitle && /^#[0-9a-f]{6}$/i.test(title.props.color) && title.props.color.toUpperCase() !== builtTitle.props.color.toUpperCase()) {
+    next.palette.text = title.props.color.toUpperCase(); changed = true;
+  }
+  const bg = p.background, bbg = built.background;
+  if (JSON.stringify(bg) !== JSON.stringify(bbg)) {
+    if (bg.type === 'solid' && /^#[0-9a-f]{6}$/i.test(bg.color)) {
+      next.palette.background = bg.color.toUpperCase(); next.palette.backgroundEnd = bg.color.toUpperCase(); next.backgroundStyle = 'solid'; changed = true;
+    } else if (bg.type === 'gradient' && bg.stops.length >= 2) {
+      const [a, b] = [bg.stops[0].color, bg.stops[bg.stops.length - 1].color];
+      if (/^#[0-9a-f]{6}$/i.test(a) && /^#[0-9a-f]{6}$/i.test(b)) {
+        // radial gradients run backgroundEnd → background (see spec-builder)
+        if (bg.direction === 'radial') { next.palette.backgroundEnd = a.toUpperCase(); next.palette.background = b.toUpperCase(); next.backgroundStyle = 'radial'; }
+        else { next.palette.background = a.toUpperCase(); next.palette.backgroundEnd = b.toUpperCase(); next.backgroundStyle = 'gradient'; }
+        changed = true;
+      }
+    }
+  }
+  return changed ? { ...p, spec: next } : p;
+}
+
 const pad = (n: number) => String(n).padStart(2, '0');
 function timecode(ms: number, fps: number) {
   const s = Math.floor(ms / 1000);
@@ -83,7 +133,8 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
   const shown = aiVariant ?? project;
   const fps = project.canvas.fps || 30;
   const selected = project.layers.find(l => l.id === selectedId) ?? null;
-  const edit = useCallback((fn: (p: Project) => Project, final = true) => dispatch({ type: 'edit', fn, final }), []);
+  const edit = useCallback((fn: (p: Project) => Project, final = true) =>
+    dispatch({ type: 'edit', fn: final ? (p: Project) => syncSpec(fn(p)) : fn, final }), []);
 
   // Restore a saved project (?saved=id) or a customised template (?variant=custom).
   useEffect(() => {
@@ -171,7 +222,38 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
     seek(0);
     setPlaying(true);
   }, [seek]);
-  const onAIOperations = useCallback((ops: ProjectOperation[]) => setAiVariant(applyOperations(project, ops)), [project]);
+  const onAIOperations = useCallback((ops: ProjectOperation[]) =>
+    dispatch({ type: 'replace', project: syncSpec(applyOperations(project, ops)), record: true }), [project]);
+  // "Change this icon to a coffee cup": swap the design's icon (all icon instances) when an icon is selected.
+  const onIconRequest = useCallback((text: string): boolean => {
+    const sel = project.layers.find(l => l.id === selectedId);
+    const parsed = project.spec ? SplashSpecSchema.safeParse(project.spec) : null;
+    const s = parsed?.success ? parsed.data : null;
+    if (!sel || sel.type !== 'image' || !s || !/icon|mark|object|logo/i.test(sel.name)) return false;
+    const words = text.toLowerCase().replace(/[^a-z0-9 -]/g, ' ');
+    const match = ICON_NAMES.find(n => words.includes(n.replace(/-/g, ' ')) || words.split(' ').includes(n.split('-')[0]));
+    if (!match) return false;
+    const built = buildProjectFromSpec({ ...s, icon: match });
+    dispatch({ type: 'replace', project: { ...built, id: project.id, name: project.name }, record: true });
+    return true;
+  }, [project, selectedId]);
+
+  // ---------- design (rebuild from spec) ----------
+  const spec = useCallback((): SplashSpec | null => {
+    const r = project.spec ? SplashSpecSchema.safeParse(project.spec) : null;
+    return r?.success ? r.data : null;
+  }, [project.spec]);
+  const [showProjectSettings, setShowProjectSettings] = useState(false);
+  const applyDesign = useCallback((next: SplashSpec, final: boolean) => {
+    const current = spec();
+    if (!current) return;
+    // Warn once if hand-made layer edits would be replaced by the rebuilt design.
+    const pristine = JSON.stringify(buildProjectFromSpec(current).layers) === JSON.stringify(project.layers);
+    if (!pristine && !window.confirm('Changing the design rebuilds the splash and replaces your manual layer edits. Continue?')) return;
+    const built = buildProjectFromSpec(next);
+    setSelectedId(null);
+    edit(p => ({ ...built, id: p.id, name: p.name, createdAt: p.createdAt, updatedAt: new Date().toISOString() }), final);
+  }, [spec, project.layers, edit]);
 
   // ---------- save ----------
   const save = useCallback(() => {
@@ -202,15 +284,42 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
       else if (k === 'escape') setSelectedId(null);
       else if (k === 'home') seek(0);
       else if (k === 'end') seek(shown.duration);
-      else if (k === 'arrowleft' || k === 'arrowright') {
+      else if (k.startsWith('arrow') && selectedId) {
+        // Nudge the selected layer: 1 px, or 10 px with Shift.
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const dx = k === 'arrowleft' ? -step : k === 'arrowright' ? step : 0;
+        const dy = k === 'arrowup' ? -step : k === 'arrowdown' ? step : 0;
+        edit(p => {
+          const l = p.layers.find(x => x.id === selectedId);
+          return l && !l.locked ? updateLayer(p, selectedId, { position: { x: l.position.x + dx, y: l.position.y + dy } }) : p;
+        });
+      }
+      else if (k === 'arrowleft' || k === 'arrowright' || k === ',' || k === '.') {
+        // Frame stepping (arrows when nothing is selected; , and . always).
         e.preventDefault();
         setPlaying(false);
-        seek(timeRef.current + (k === 'arrowleft' ? -1 : 1) * (e.shiftKey ? 10 : 1) * (1000 / fps));
+        const dir = k === 'arrowleft' || k === ',' ? -1 : 1;
+        seek(timeRef.current + dir * (e.shiftKey ? 10 : 1) * (1000 / fps));
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [togglePlay, duplicateSelected, deleteSelected, splitSelected, save, seek, shown.duration, fps]);
+  }, [togglePlay, duplicateSelected, deleteSelected, splitSelected, save, seek, shown.duration, fps, selectedId, edit]);
+
+  // ---------- import a saved project (.json) ----------
+  const importRef = useRef<HTMLInputElement>(null);
+  const importProject = useCallback(async (file: File) => {
+    try {
+      const parsed = ProjectSchema.safeParse(JSON.parse(await file.text()));
+      if (!parsed.success) throw new Error('This file is not a RippleOne project.');
+      dispatch({ type: 'replace', project: parsed.data as unknown as Project, record: true });
+      setSelectedId(null);
+      seek(0);
+    } catch (e) {
+      alert(`Could not import: ${(e as Error).message}`);
+    }
+  }, [seek]);
 
   return (
     <div className="st">
@@ -225,6 +334,9 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
         <button className="st-btn ghost icon" onClick={() => dispatch({ type: 'redo' })} disabled={!state.future.length} title="Redo (Ctrl/⌘ ⇧ Z)"><Redo2 size={16} /></button>
         <div className="grow" />
         <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>{project.canvas.width}×{project.canvas.height} · {fps} fps · {(project.duration / 1000).toFixed(1)}s</span>
+        <button className="st-btn" onClick={() => importRef.current?.click()} title="Open a saved project (.json)"><Upload size={15} /> Import</button>
+        <input ref={importRef} type="file" accept="application/json,.json" hidden aria-label="Import project file"
+          onChange={e => { const f = e.target.files?.[0]; if (f) importProject(f); e.target.value = ''; }} />
         <button className="st-btn" onClick={save} title="Save (Ctrl/⌘ S)"><Save size={15} /> {saved ? 'Saved' : 'Save'}</button>
         <button className="st-btn primary" onClick={() => { setPlaying(false); setExporting(true); }}><Download size={15} /> Export</button>
       </header>
@@ -241,7 +353,8 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
         {tab === 'elements' && <ElementsPanel project={project} time={time} onAdd={add} />}
         {/* Kept mounted (hidden) so an in-flight AI request and its prompt survive tab switches. */}
         <div className="st-scroll" style={{ display: tab === 'ai' ? 'block' : 'none' }}>
-          <AIPanel project={project} onOperations={onAIOperations} onProject={onAIProject} initialPrompt={initialPrompt} />
+          <AIPanel project={project} onOperations={onAIOperations} onProject={onAIProject} initialPrompt={initialPrompt}
+            selectedLayer={selected} onUndo={() => dispatch({ type: 'undo' })} onIconRequest={onIconRequest} />
         </div>
       </aside>
 
@@ -255,12 +368,19 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
             <button className="st-btn primary" onClick={() => { dispatch({ type: 'replace', project: aiVariant, record: true }); setAiVariant(null); }}>Apply</button>
           </div>
         )}
+        <ContextBar
+          layer={aiVariant ? null : selected}
+          onChange={(changes, final) => { if (selectedId) edit(p => updateLayer(p, selectedId, changes), final); }}
+          onDuplicate={duplicateSelected}
+          onDelete={deleteSelected}
+        />
         <StageView
           project={shown}
           time={time}
           selectedId={aiVariant ? null : selectedId}
           onSelect={id => { if (!aiVariant) setSelectedId(id); }}
-          onMove={(id, position, final) => edit(p => updateLayer(p, id, { position }), final)}
+          onTransform={(id, change, final) => edit(p => updateLayer(p, id, { ...change }), final)}
+          onText={(id, content) => edit(p => updateLayer(p, id, { props: { content } } as Partial<Layer>))}
           zoom={zoom}
           interactive={interactive}
           guides={guides}
@@ -291,13 +411,21 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
 
       {/* ---------- inspector ---------- */}
       <aside className="st-right">
-        <Inspector
+        {!selected && spec() && (
+          <>
+            <DesignPanel spec={spec()!} onChange={applyDesign} />
+            <button className="st-btn ghost" style={{ margin: '8px 10px', justifyContent: 'flex-start' }} onClick={() => setShowProjectSettings(v => !v)}>
+              {showProjectSettings ? '▾' : '▸'} Project settings
+            </button>
+          </>
+        )}
+        {(selected || !spec() || showProjectSettings) && <Inspector
           project={project}
           layer={selected}
           onLayer={(changes, final) => { if (selectedId) edit(p => updateLayer(p, selectedId, changes), final); }}
           onProject={(changes, final) => edit(p => ({ ...p, ...changes }), final)}
           onDuration={(d, final) => edit(p => setDuration(p, d), final)}
-        />
+        />}
       </aside>
 
       {/* ---------- timeline ---------- */}
@@ -312,12 +440,15 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
           return l ? updateLayer(p, id, { timeline: { ...l.timeline, ...timing } }) : p;
         }, final)}
         onToggle={toggle}
+        onDuration={(d, final) => edit(p => setDuration(p, d), final)}
+        playing={playing}
         onSplit={splitSelected}
         onDuplicate={duplicateSelected}
         onDelete={deleteSelected}
       />
 
-      {exporting && <ExportDialog project={project} time={time} onClose={() => setExporting(false)} />}
+      {/* Export what is on screen — including an AI preview that hasn't been applied yet. */}
+      {exporting && <ExportDialog project={shown} time={time} onClose={() => setExporting(false)} />}
     </div>
   );
 }

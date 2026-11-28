@@ -29,7 +29,11 @@ export const CAMERAS = ['none', 'zoomIn', 'zoomOut', 'push', 'pull'] as const;
 /** Opening scene: a brand-colour intro screen that reveals the splash. */
 export const TRANSITIONS = ['none', 'iris', 'zoom', 'curtain', 'sweep', 'shutter', 'blinds', 'diagonal', 'bubbles', 'split', 'tiles', 'drop'] as const;
 export const EMBLEMS = ['monogram', 'ring', 'orb', 'none'] as const;
-export const TYPOGRAPHY = ['geometric', 'clean', 'serif', 'mono'] as const;
+export const TYPOGRAPHY = ['geometric', 'clean', 'serif', 'mono', 'display', 'grotesk', 'elegant', 'rounded', 'condensed'] as const;
+/** Title entrance options (overrides the motion preset's default). */
+export const TITLE_MOTIONS = ['rise', 'blurIn', 'wipe', 'stamp', 'pop', 'typewriter', 'flip', 'zoomDepth', 'fade'] as const;
+/** Colour transition that covers the screen at the very end (hand-off into the app). */
+export const OUTROS = ['none', 'wipe', 'rise', 'circle', 'fade', 'blinds'] as const;
 export const MOTIONS = ['calm', 'snappy', 'dramatic', 'glitch'] as const;
 export const LOADERS = ['dots', 'bar', 'none'] as const;
 export const BACKGROUNDS = ['solid', 'gradient', 'radial'] as const;
@@ -48,6 +52,12 @@ export const SplashSpecSchema = z.object({
   objects3d: z.array(z.enum(OBJECTS_3D)).max(6).optional().catch(undefined),
   /** Camera zoom across the whole splash. */
   camera: z.enum(CAMERAS).catch('none'),
+  /** Title entrance (optional — defaults to the motion preset). */
+  titleMotion: z.enum(TITLE_MOTIONS).optional().catch(undefined),
+  /** Closing colour transition. */
+  outro: z.enum(OUTROS).catch('none'),
+  /** Show the brand mark on the opening transition screen (false = pure colour wipe). */
+  introMark: z.boolean().catch(true),
   /** Opening scene transition. */
   transition: z.enum(TRANSITIONS).catch('none'),
   /** Full-screen background artwork. */
@@ -83,10 +93,13 @@ export const SPEC_SCHEMA_TEXT = `{
   "pattern": ${PATTERNS.map(p => `"${p}"`).join(' | ')} (background artwork),
   "transition": ${TRANSITIONS.map(p => `"${p}"`).join(' | ')} (opening scene),
   "camera": ${CAMERAS.map(p => `"${p}"`).join(' | ')} (whole-scene zoom),
+  "titleMotion": optional ${TITLE_MOTIONS.map(p => `"${p}"`).join(' | ')},
+  "outro": ${OUTROS.map(p => `"${p}"`).join(' | ')} (closing colour transition),
+  "introMark": boolean (false = opening transition is a pure colour wipe),
   "objects": optional array of up to 8 icon names used by tiles / fan / route layouts,
   "objects3d": optional array of up to 6 of ${OBJECTS_3D.map(o => `"${o}"`).join(', ')} for the float3d layout,
   "footer": string (optional, e.g. "from Ripple Labs"; only if a parent company is named),
-  "typography": "geometric" | "clean" | "serif" | "mono",
+  "typography": ${TYPOGRAPHY.map(p => `"${p}"`).join(' | ')},
   "motion": "calm" | "snappy" | "dramatic" | "glitch",
   "loader": "dots" | "bar" | "none",
   "backgroundStyle": "solid" | "gradient" | "radial",

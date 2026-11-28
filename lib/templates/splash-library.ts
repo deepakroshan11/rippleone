@@ -21,9 +21,9 @@ export interface LibraryTemplate {
 }
 
 type Palette = [bg: string, bgEnd: string, primary: string, accent: string, text: string];
-type Def = Omit<SplashSpec, 'palette' | 'particles' | 'durationMs' | 'rationale' | 'pattern' | 'transition' | 'camera'> & {
+type Def = Omit<SplashSpec, 'palette' | 'particles' | 'durationMs' | 'rationale' | 'pattern' | 'transition' | 'camera' | 'outro' | 'introMark'> & {
   palette: Palette; particles?: boolean; durationMs?: number; pattern?: PatternName; transition?: SplashSpec['transition'];
-  camera?: SplashSpec['camera'];
+  camera?: SplashSpec['camera']; outro?: SplashSpec['outro']; introMark?: boolean;
 };
 
 /** Camera move each layout gets unless a template sets its own. */
@@ -42,6 +42,8 @@ function tpl(slug: string, name: string, category: string, tags: string, descrip
       pattern: d.pattern ?? 'none',
       transition: d.transition ?? 'none',
       camera: d.camera ?? DEFAULT_CAMERA[d.layout] ?? 'none',
+      outro: d.outro ?? 'none',
+      introMark: d.introMark ?? true,
       particles: d.particles ?? false,
       durationMs: d.durationMs ?? 3000,
       rationale: description,
@@ -897,6 +899,72 @@ export const SPLASH_LIBRARY: LibraryTemplate[] = [
     'The screen drops to reveal a single glossy coffee icon on espresso.',
     { typography: 'geometric', emblem: 'none', backgroundStyle: 'solid', pattern: 'none', loader: 'none', appName: 'Ember', tagline: 'roasted this morning', layout: 'icon3d', icon: 'coffee', transition: 'drop', camera: 'zoomIn', motion: 'snappy',
       palette: ['#1A120D', '#1A120D', '#C2410C', '#F59E0B', '#FDF6EC'] }),
+
+  // ── Minimal typography: fonts, title motion, colour wipes in & out ──
+  tpl('hearth-dotline', 'Hearth', FOOD, 'minimal bakery cafe home cooking warm elegant',
+    'A terracotta wipe lifts away, an elegant serif name blurs in over a hairline, and a soft fade hands off to the app.',
+    { typography: 'elegant', emblem: 'none', backgroundStyle: 'solid', pattern: 'none', loader: 'none', introMark: false, appName: 'Hearth', tagline: 'baked this morning', layout: 'dotline', titleMotion: 'blurIn', transition: 'sweep', outro: 'fade', camera: 'pull', motion: 'calm',
+      palette: ['#FBF6EF', '#FBF6EF', '#B5532E', '#E3A36B', '#2B1A10'] }),
+  tpl('flux-wordmark', 'Flux', TECH, 'minimal bold startup ai modern tech',
+    'Black halves part, FLUX stamps in in heavy Syne, and a lime circle closes over everything.',
+    { typography: 'display', emblem: 'none', backgroundStyle: 'solid', pattern: 'none', loader: 'none', introMark: false, appName: 'FLUX', tagline: 'build at the speed of thought', layout: 'wordmark', titleMotion: 'stamp', transition: 'split', outro: 'circle', camera: 'push', motion: 'snappy',
+      palette: ['#0A0A0A', '#0A0A0A', '#C6FF3D', '#C6FF3D', '#F5F5F5'] }),
+  tpl('groove-corner', 'Groove', MUSIC, 'minimal music label records studio swiss',
+    'Cobalt blinds open onto a Space Grotesk wordmark that wipes in from the left margin.',
+    { typography: 'grotesk', emblem: 'none', backgroundStyle: 'solid', pattern: 'none', loader: 'none', introMark: false, appName: 'groove', tagline: 'independent records', layout: 'corner', titleMotion: 'wipe', transition: 'blinds', outro: 'wipe', camera: 'pull', motion: 'snappy',
+      palette: ['#F0EDE6', '#F0EDE6', '#2B59C3', '#F2A541', '#141414'] }),
+  tpl('kinetic-wordmark', 'Kinetic', GAME, 'minimal sports energy bold condensed poster',
+    'Orange tiles shrink away, KINETIC rises in tall condensed capitals, blinds close it out.',
+    { typography: 'condensed', emblem: 'none', backgroundStyle: 'solid', pattern: 'none', loader: 'none', introMark: false, appName: 'KINETIC', tagline: 'move different', layout: 'wordmark', titleMotion: 'rise', transition: 'tiles', outro: 'blinds', camera: 'push', motion: 'snappy',
+      palette: ['#111111', '#111111', '#FF4F00', '#FF4F00', '#F5F5F0'] }),
+  tpl('bubbly-emblem', 'Bubbly', SOCIAL, 'minimal friendly cute social rounded playful',
+    'Pastel bubbles pop away, a heart tile and a round Nunito name pop in, a pink circle closes.',
+    { typography: 'rounded', emblem: 'monogram', backgroundStyle: 'solid', pattern: 'none', loader: 'none', introMark: false, appName: 'Bubbly', tagline: 'say hi to your friends', layout: 'emblem', icon: 'heart', titleMotion: 'pop', transition: 'bubbles', outro: 'circle', camera: 'zoomIn', motion: 'snappy',
+      palette: ['#FFF4F8', '#FFF4F8', '#FF6FA5', '#FFC2D8', '#3D0F24'] }),
+  tpl('lune-editorial', 'Lune', LUX, 'minimal luxury hotel night elegant gold',
+    'A diagonal split opens on midnight; Playfair capitals blur in under a gold rule, then fade away.',
+    { typography: 'elegant', emblem: 'none', backgroundStyle: 'solid', pattern: 'none', loader: 'none', introMark: false, appName: 'Maison Lune', tagline: 'stay until morning', layout: 'editorial', titleMotion: 'blurIn', transition: 'diagonal', outro: 'fade', camera: 'pull', motion: 'calm',
+      palette: ['#0E1626', '#0E1626', '#D8B46A', '#D8B46A', '#F4EEDF'] }),
+  tpl('syntax-dotline', 'Syntax', TECH, 'minimal developer code editor terminal mono',
+    'The screen drops away; a monospace name types itself above a hairline, a green panel rises to finish.',
+    { typography: 'mono', emblem: 'none', backgroundStyle: 'solid', pattern: 'none', loader: 'none', introMark: false, appName: 'syntax', tagline: 'write code, not config', layout: 'dotline', titleMotion: 'typewriter', transition: 'drop', outro: 'rise', camera: 'push', motion: 'snappy',
+      palette: ['#0F1A17', '#0F1A17', '#2BD07A', '#2BD07A', '#E6F2EC'] }),
+  tpl('nimbl-swoosh', 'Nimbl', SHOP, 'minimal shopping delivery quick modern',
+    'Violet halves part; a Space Grotesk name rises and a swoosh draws under it; violet wipes out.',
+    { typography: 'grotesk', emblem: 'none', backgroundStyle: 'solid', pattern: 'none', loader: 'none', introMark: false, appName: 'nimbl', tagline: 'everything, faster', layout: 'swoosh', titleMotion: 'rise', transition: 'split', outro: 'wipe', camera: 'zoomOut', motion: 'snappy',
+      palette: ['#FFFFFF', '#FFFFFF', '#6D28D9', '#F59E0B', '#18122B'] }),
+  tpl('oddity-corner', 'Oddity', FASHION, 'minimal streetwear poster bold yellow fashion',
+    'Black tiles flick off highlighter yellow; ODDITY stamps in bottom-left in Syne; blinds close.',
+    { typography: 'display', emblem: 'none', backgroundStyle: 'solid', pattern: 'none', loader: 'none', introMark: false, appName: 'Oddity', tagline: 'limited drop 03', layout: 'corner', titleMotion: 'stamp', transition: 'tiles', outro: 'blinds', camera: 'push', motion: 'snappy',
+      palette: ['#FFE14D', '#FFE14D', '#111111', '#111111', '#111111'] }),
+  tpl('ivory-ribbon', 'Ivory', LUX, 'minimal bridal jewellery soft elegant',
+    'A sage sweep reveals ivory; a ribbon I draws in and a Playfair name fades up.',
+    { typography: 'elegant', emblem: 'none', backgroundStyle: 'solid', pattern: 'none', loader: 'none', introMark: false, appName: 'Ivory', tagline: 'made for forever', layout: 'monoline', titleMotion: 'fade', transition: 'sweep', outro: 'fade', camera: 'pull', motion: 'calm',
+      palette: ['#FAF7F0', '#FAF7F0', '#7C9A82', '#D9C7A3', '#2C2A24'] }),
+  tpl('pocket-icon3d', 'Pocket', FIN, 'minimal savings wallet friendly rounded money',
+    'Mint bubbles pop away to one glossy 3D wallet and a round name; a mint circle closes it.',
+    { typography: 'rounded', emblem: 'none', backgroundStyle: 'solid', pattern: 'none', loader: 'none', introMark: false, appName: 'Pocket', tagline: 'save without trying', layout: 'icon3d', icon: 'wallet', titleMotion: 'pop', transition: 'bubbles', outro: 'circle', camera: 'push', motion: 'snappy',
+      palette: ['#F1FBF6', '#F1FBF6', '#10B981', '#6EE7B7', '#063B2A'] }),
+  tpl('arena-dotline', 'Arena', GAME, 'minimal esports sports league bold red',
+    'Red blinds lift; ARENA wipes in over a hairline in condensed capitals; red wipes out.',
+    { typography: 'condensed', emblem: 'none', backgroundStyle: 'solid', pattern: 'none', loader: 'none', introMark: false, appName: 'ARENA', tagline: 'season 4 is live', layout: 'dotline', titleMotion: 'wipe', transition: 'blinds', outro: 'wipe', camera: 'zoomIn', motion: 'snappy',
+      palette: ['#0C0C0E', '#0C0C0E', '#E11D2E', '#E11D2E', '#F5F5F5'] }),
+  tpl('ledgr-emblem', 'Ledgr', FIN, 'minimal accounting invoices business clean',
+    'Navy halves part; a monogram tile and a Space Grotesk name flip in; teal rises to finish.',
+    { typography: 'grotesk', emblem: 'monogram', backgroundStyle: 'solid', pattern: 'none', loader: 'none', introMark: false, appName: 'Ledgr', tagline: 'books that balance', layout: 'emblem', titleMotion: 'flip', transition: 'split', outro: 'rise', camera: 'pull', motion: 'snappy',
+      palette: ['#F5F8FA', '#F5F8FA', '#0F2E4C', '#14B8A6', '#0F2E4C'] }),
+  tpl('wave-wordmark', 'Wave', TRAVEL, 'minimal surf beach travel ocean calm',
+    'A diagonal split reveals sea blue; a lowercase Syne name zooms out of depth; a sand circle closes.',
+    { typography: 'display', emblem: 'none', backgroundStyle: 'solid', pattern: 'none', loader: 'none', introMark: false, appName: 'wave', tagline: 'find your break', layout: 'wordmark', titleMotion: 'zoomDepth', transition: 'diagonal', outro: 'circle', camera: 'zoomOut', motion: 'dramatic',
+      palette: ['#E8F4F8', '#E8F4F8', '#0E7490', '#F4D9A6', '#083344'] }),
+  tpl('atlas-dotline', 'Atlas', TRAVEL, 'minimal maps guides travel books serif',
+    'The screen drops away to sand; Georgia capitals blur in over a hairline; a soft fade out.',
+    { typography: 'serif', emblem: 'none', backgroundStyle: 'solid', pattern: 'none', loader: 'none', introMark: false, appName: 'Atlas', tagline: 'the world, annotated', layout: 'dotline', titleMotion: 'blurIn', transition: 'drop', outro: 'fade', camera: 'pull', motion: 'calm',
+      palette: ['#F3EBDD', '#F3EBDD', '#8A5A2B', '#C0843D', '#2A1C0E'] }),
+  tpl('devlog-corner', 'Devlog', TECH, 'minimal blog changelog developer writing mono',
+    'Green tiles shrink off off-white; a monospace name types in at the corner; blinds close.',
+    { typography: 'mono', emblem: 'none', backgroundStyle: 'solid', pattern: 'none', loader: 'none', introMark: false, appName: 'devlog', tagline: 'ship notes, weekly', layout: 'corner', titleMotion: 'typewriter', transition: 'tiles', outro: 'blinds', camera: 'push', motion: 'snappy',
+      palette: ['#F6F7F2', '#F6F7F2', '#15803D', '#86EFAC', '#14201A'] }),
 ];
 
 export const LIBRARY_BY_SLUG: Record<string, LibraryTemplate> =

@@ -1,4 +1,5 @@
 // Core Project Types for RippleOne
+import type { SplashSpec } from '@/lib/ai/splash-spec';
 export type EasingType = 'linear' | 'ease' | 'ease-in' | 'ease-out' | 'ease-in-out' | 'spring';
 export type AnimationType = 'fade' | 'scaleFade' | 'slideUp' | 'slideDown' | 'slideLeft' | 'slideRight' | 'zoomIn' | 'zoomOut' | 'glitch' | 'typewriter' | 'glow' | 'none'
   | 'pop' | 'rise' | 'blurIn' | 'drop' | 'spinIn' | 'wipe' | 'expand' | 'flip' | 'grow'
@@ -141,6 +142,8 @@ export interface Project {
   background: Background;
   layers: Layer[];
   camera?: Camera;
+  /** The design this project was generated from (template / AI). Lets the editor rebuild it. */
+  spec?: SplashSpec;
   createdAt?: string;
   updatedAt?: string;
   templateId?: string;

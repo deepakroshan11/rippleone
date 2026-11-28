@@ -22,7 +22,7 @@ interface JSONRequest {
   temperature?: number;
 }
 
-const GEMINI_MODEL = () => process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GEMINI_MODEL = () => process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const GROQ_MODEL = () => process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
 const OLLAMA_MODEL = () => process.env.AI_MODEL_NAME || 'qwen3:4b';
 const OLLAMA_URL = () => process.env.OLLAMA_BASE_URL || 'http://localhost:11434';

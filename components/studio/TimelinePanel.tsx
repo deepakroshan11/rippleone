@@ -18,6 +18,9 @@ interface Props {
   onSeek: (t: number) => void;
   onClip: (id: string, timing: { start: number; duration: number }, final: boolean) => void;
   onToggle: (id: string, key: 'visible' | 'locked') => void;
+  /** Drag the end marker to change the total length. */
+  onDuration: (duration: number, final: boolean) => void;
+  playing: boolean;
   onSplit: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -25,11 +28,13 @@ interface Props {
 
 type DragMode = 'move' | 'left' | 'right';
 
-export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onClip, onToggle, onSplit, onDuplicate, onDelete }: Props) {
+export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onClip, onToggle, onDuration, playing, onSplit, onDuplicate, onDelete }: Props) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(900);
   const [zoom, setZoom] = useState(1);
   const [snapAt, setSnapAt] = useState<number | null>(null);
+  // "Main" hides locked backdrop / intro / outro layers so the timeline shows what people edit.
+  const [showAll, setShowAll] = useState(false);
   const drag = useRef<{ id: string; mode: DragMode; x: number; start: number; duration: number; moved: boolean } | null>(null);
   const scrubbing = useRef(false);
 
@@ -49,9 +54,38 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
   }, []);
 
   const D = project.duration;
-  const pps = Math.max(40, ((width - HEAD - 32) / (D / 1000)) * zoom); // pixels per second
+  // While the end marker is dragged, keep the scale fixed so the marker tracks the mouse.
+  const endDrag = useRef<{ x: number; d: number; pps: number } | null>(null);
+  const [frozenPps, setFrozenPps] = useState<number | null>(null);
+  const basePps = Math.max(40, ((width - HEAD - 32) / (D / 1000)) * zoom); // pixels per second
+  const pps = frozenPps ?? basePps;
+
+  // Ctrl/⌘ + wheel zooms the timeline (non-passive listener so the page doesn't zoom).
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      setZoom(z => Math.max(1, Math.min(8, z * (e.deltaY < 0 ? 1.15 : 1 / 1.15))));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  // Follow the playhead while playing.
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el || !playing) return;
+    const x = HEAD + (time / 1000) * pps;
+    if (x > el.scrollLeft + el.clientWidth - 40 || x < el.scrollLeft + HEAD) el.scrollLeft = Math.max(0, x - HEAD - 40);
+  }, [time, playing, pps]);
+
   const laneW = (D / 1000) * pps + 32;
-  const tracks = useMemo(() => [...project.layers].sort((a, b) => (b.zIndex ?? 0) - (a.zIndex ?? 0)), [project.layers]);
+  const tracks = useMemo(() => [...project.layers]
+    .filter(l => showAll || !l.locked || l.id === selectedId)
+    .sort((a, b) => (b.zIndex ?? 0) - (a.zIndex ?? 0)), [project.layers, showAll, selectedId]);
+  const hidden = project.layers.length - tracks.length;
   const selected = project.layers.find(l => l.id === selectedId);
 
   // Ruler ticks: finer as you zoom in.
@@ -132,7 +166,11 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
         <button className="st-btn ghost" onClick={onDuplicate} disabled={!selected} title="Duplicate (Ctrl/⌘ D)"><Copy size={14} /> Duplicate</button>
         <button className="st-btn ghost" onClick={onDelete} disabled={!selected} title="Delete (⌫)"><Trash2 size={14} /> Delete</button>
         <div className="grow" style={{ flex: 1 }} />
-        <span style={{ fontSize: 11.5, color: 'var(--color-text-muted)' }}>{tracks.length} tracks</span>
+        <div className="st-seg" role="group" aria-label="Tracks shown">
+          <button className={!showAll ? 'on' : ''} onClick={() => setShowAll(false)} aria-pressed={!showAll}>Main</button>
+          <button className={showAll ? 'on' : ''} onClick={() => setShowAll(true)} aria-pressed={showAll}>All layers</button>
+        </div>
+        <span style={{ fontSize: 11.5, color: 'var(--color-text-muted)' }}>{tracks.length} tracks{hidden ? ` · ${hidden} background hidden` : ''}</span>
         <div className="st-sep" />
         <button className="st-btn ghost icon" onClick={() => setZoom(z => Math.max(1, z / 1.5))} title="Zoom out"><ZoomOut size={15} /></button>
         <input type="range" className="st-range" style={{ width: 110 }} min={1} max={8} step={0.1} value={zoom}
@@ -202,6 +240,26 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
           })}
 
           <div className="st-playhead" style={{ left: HEAD + (time / 1000) * pps }} />
+          {/* End of the splash: drag to change the total length */}
+          <div className="st-end" style={{ left: HEAD + (D / 1000) * pps }} />
+          <div
+            className="st-end-handle"
+            data-end-handle
+            title={`Length ${(D / 1000).toFixed(2)}s — drag to change`}
+            style={{ left: HEAD + (D / 1000) * pps - 7 }}
+            onPointerDown={e => { e.stopPropagation(); endDrag.current = { x: e.clientX, d: D, pps }; setFrozenPps(pps); e.currentTarget.setPointerCapture(e.pointerId); }}
+            onPointerMove={e => {
+              const g = endDrag.current;
+              if (!g) return;
+              onDuration(Math.round((g.d + ((e.clientX - g.x) / g.pps) * 1000) / 50) * 50, false);
+            }}
+            onPointerUp={e => {
+              const g = endDrag.current;
+              endDrag.current = null;
+              setFrozenPps(null);
+              if (g) onDuration(Math.round((g.d + ((e.clientX - g.x) / g.pps) * 1000) / 50) * 50, true);
+            }}
+          />
           {snapAt !== null && <div className="st-snap" style={{ left: HEAD + (snapAt / 1000) * pps }} />}
         </div>
       </div>

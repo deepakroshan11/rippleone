@@ -198,6 +198,13 @@ export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, time:
 
 /** Best video container this browser can record, MP4 preferred. */
 export function pickVideoFormat(): { mime: string; ext: 'mp4' | 'webm' } | null {
+  // WebCodecs encoder present: H.264 MP4 export (see encodeVideo).
+  if (typeof VideoEncoder !== 'undefined') return { mime: 'video/mp4', ext: 'mp4' };
+  return pickRecorderFormat();
+}
+
+/** Best container MediaRecorder can capture (real-time fallback). */
+function pickRecorderFormat(): { mime: string; ext: 'mp4' | 'webm' } | null {
   if (typeof MediaRecorder === 'undefined') return null;
   const options: Array<[string, 'mp4' | 'webm']> = [
     ['video/mp4;codecs=avc1.640028', 'mp4'], ['video/mp4;codecs=avc1', 'mp4'], ['video/mp4', 'mp4'],
@@ -208,14 +215,75 @@ export function pickVideoFormat(): { mime: string; ext: 'mp4' | 'webm' } | null 
 }
 
 /**
- * Render the project to a video in real time (a 4 s splash takes ~4 s).
- * Resolves with the encoded file.
+ * Frame-accurate export with WebCodecs: every frame is drawn at its exact timestamp and
+ * encoded (H.264 → MP4, else VP9/VP8 → WebM). Faster than real time and unaffected by
+ * background tabs. Returns null when the browser has no usable encoder.
  */
+async function encodeVideo(
+  project: Project,
+  opts: { width: number; fps: number; onProgress?: (p: number) => void; signal?: AbortSignal },
+): Promise<{ blob: Blob; ext: 'mp4' | 'webm' } | null> {
+  if (typeof VideoEncoder === 'undefined') return null;
+  const mb = await import('mediabunny');
+  const width = Math.round(opts.width / 2) * 2;
+  const height = Math.round((opts.width * project.canvas.height) / project.canvas.width / 2) * 2;
+  const choices: Array<{ codec: 'avc' | 'vp9' | 'vp8'; ext: 'mp4' | 'webm' }> = [
+    { codec: 'avc', ext: 'mp4' }, { codec: 'vp9', ext: 'webm' }, { codec: 'vp8', ext: 'webm' },
+  ];
+  let pick: (typeof choices)[number] | null = null;
+  for (const c of choices) {
+    if (await mb.canEncodeVideo(c.codec, { width, height })) { pick = c; break; }
+  }
+  if (!pick) return null;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const images = await loadImages(project);
+  await fontsReady();
+
+  const output = new mb.Output({
+    format: pick.ext === 'mp4' ? new mb.Mp4OutputFormat() : new mb.WebMOutputFormat(),
+    target: new mb.BufferTarget(),
+  });
+  const source = new mb.CanvasSource(canvas, { codec: pick.codec, bitrate: mb.QUALITY_HIGH });
+  output.addVideoTrack(source, { frameRate: opts.fps });
+  await output.start();
+
+  const frames = Math.max(1, Math.ceil((project.duration / 1000) * opts.fps));
+  for (let i = 0; i < frames; i++) {
+    if (opts.signal?.aborted) { await output.cancel(); throw new DOMException('Cancelled', 'AbortError'); }
+    drawFrame(ctx, project, Math.min(project.duration, (i * 1000) / opts.fps), images);
+    await source.add(i / opts.fps, 1 / opts.fps);
+    opts.onProgress?.((i + 1) / frames);
+  }
+  await output.finalize();
+  const buffer = output.target.buffer;
+  if (!buffer) throw new Error('The encoder produced no data.');
+  return { blob: new Blob([buffer], { type: pick.ext === 'mp4' ? 'video/mp4' : 'video/webm' }), ext: pick.ext };
+}
+
+/** Video export: WebCodecs when available, otherwise real-time MediaRecorder capture. */
 export async function recordVideo(
   project: Project,
   opts: { width: number; fps: number; onProgress?: (p: number) => void; signal?: AbortSignal },
 ): Promise<{ blob: Blob; ext: 'mp4' | 'webm' }> {
-  const format = pickVideoFormat();
+  const encoded = await encodeVideo(project, opts);
+  if (encoded) return encoded;
+  return recordRealtime(project, opts);
+}
+
+/**
+ * Fallback: render the project in real time (a 4 s splash takes ~4 s) and capture it with
+ * MediaRecorder. Resolves with the encoded file.
+ */
+async function recordRealtime(
+  project: Project,
+  opts: { width: number; fps: number; onProgress?: (p: number) => void; signal?: AbortSignal },
+): Promise<{ blob: Blob; ext: 'mp4' | 'webm' }> {
+  const format = pickRecorderFormat();
   if (!format) throw new Error('This browser cannot record video. Try Chrome, Edge or Safari.');
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(opts.width / 2) * 2;

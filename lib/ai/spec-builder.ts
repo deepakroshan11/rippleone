@@ -58,6 +58,11 @@ const FONTS: Record<SplashSpec['typography'], { family: string; weight: number; 
   clean:     { family: 'Inter, sans-serif', weight: 700, spacing: 0.02, upper: false },
   serif:     { family: 'Georgia, "Times New Roman", serif', weight: 600, spacing: 0.12, upper: true },
   mono:      { family: '"JetBrains Mono", monospace', weight: 500, spacing: 0.14, upper: true },
+  display:   { family: 'Syne, sans-serif', weight: 800, spacing: 0.01, upper: false },
+  grotesk:   { family: '"Space Grotesk", sans-serif', weight: 700, spacing: -0.01, upper: false },
+  elegant:   { family: '"Playfair Display", Georgia, serif', weight: 700, spacing: 0.01, upper: false },
+  rounded:   { family: 'Nunito, sans-serif', weight: 900, spacing: 0.01, upper: false },
+  condensed: { family: '"Bebas Neue", Impact, sans-serif', weight: 400, spacing: 0.06, upper: true },
 };
 
 // ---------- motion ----------
@@ -116,7 +121,8 @@ export function buildProjectFromSpec(spec: SplashSpec, prompt = ''): Project {
   const motion = MOTION[spec.motion];
   /** Opening scene length; the main composition starts as it clears. */
   const intro = spec.transition === 'none' ? 0 : 1100;
-  const duration = Math.round(spec.durationMs / 100) * 100 + intro;
+  const outroMs = spec.outro === 'none' ? 0 : 650;
+  const duration = Math.round(spec.durationMs / 100) * 100 + intro + (outroMs ? 300 : 0);
   const exitMs = 320;
 
   const textColor = readable(palette.text, palette.background);
@@ -1292,6 +1298,7 @@ export function buildProjectFromSpec(spec: SplashSpec, prompt = ''): Project {
   }
 
   // ---- title ----
+  if (spec.titleMotion) titleEnter = spec.titleMotion;
   const glow = (layout === 'neon' || spec.motion === 'dramatic') && dark && layout !== 'card';
   if (!skipTitle) {
     text('title', 'Brand Name', titleY, t, titleEnter, {
@@ -1433,7 +1440,9 @@ export function buildProjectFromSpec(spec: SplashSpec, prompt = ''): Project {
       timeline: { start, duration: contentUntil + contentExitMs - start, easing: 'ease-out' as EasingType },
       animation: { enter, enterDuration: enterMs, exit: contentExit, exitDuration: contentExitMs },
     });
-    if (spec.icon) {
+    if (spec.introMark === false) {
+      // pure colour wipe — no mark on the opening screen
+    } else if (spec.icon) {
       layers.push({
         id: uid('intro-mark'), name: 'Intro Mark', type: 'image', position: { x: CX, y: cy }, size: { width: 230, height: 230 },
         ...markAnim('pop', 650, 120), props: { src: glyphArt(spec.icon, ink, 1.6), alt: 'Intro mark', objectFit: 'contain' },
@@ -1445,11 +1454,35 @@ export function buildProjectFromSpec(spec: SplashSpec, prompt = ''): Project {
         props: { content: letters, fontFamily: font.family, fontSize: 200, fontWeight: 800, color: ink, align: 'center' },
       } as TextLayer);
     }
-    layers.push({
+    if (spec.introMark !== false) layers.push({
       id: uid('intro-name'), name: 'Intro Name', type: 'text', position: { x: CX, y: cy + 200 },
       ...markAnim('rise', 600, 380),
       props: { content: name, fontFamily: font.family, fontSize: Math.min(56, titleSize * 0.6), fontWeight: font.weight, color: ink, align: 'center', letterSpacing: font.spacing },
     } as TextLayer);
+  }
+
+  // ---- closing colour transition (hands off into the app) ----
+  if (outroMs) {
+    const oc = palette.primary;
+    const from = duration - outroMs - 50;
+    // Oversized so the panels still cover the screen when the camera pulls back at the end.
+    const k = 1.6, OW = W * k, OH = H * k;
+    const panel = (name: string, x: number, y: number, w: number, h: number, enter: AnimationType, start: number, props: ShapeLayer['props'], ms = 600) => {
+      layers.push({
+        id: uid('outro'), name, type: 'shape', position: { x, y }, size: { width: w, height: h },
+        timeline: { start, duration: duration - start, easing: 'ease-in-out' },
+        animation: { enter, enterDuration: ms, exit: 'none', exitDuration: 0 }, props,
+      } as ShapeLayer);
+    };
+    if (spec.outro === 'wipe') panel('Outro Wipe', CX, H / 2, OW, OH, 'enterLeft', from, { variant: 'rect', fill: oc });
+    else if (spec.outro === 'rise') panel('Outro Rise', CX, H / 2, OW, OH, 'enterUp', from, { variant: 'rect', fill: oc });
+    else if (spec.outro === 'circle') panel('Outro Circle', CX, Math.max(700, Math.min(1100, titleY)), 3600, 3600, 'expand', from, { variant: 'circle', fill: oc });
+    else if (spec.outro === 'fade') panel('Outro Fade', CX, H / 2, OW, OH, 'fade', from, { variant: 'rect', fill: oc });
+    else if (spec.outro === 'blinds') {
+      for (let i = 0; i < 6; i++) {
+        panel('Outro Blind', CX - OW / 2 + (OW / 6) * (i + 0.5), H / 2, OW / 6 + 2, OH, i % 2 ? 'enterDown' : 'enterUp', from + i * 40, { variant: 'rect', fill: oc }, 450);
+      }
+    }
   }
 
   // ---- background ----
@@ -1477,8 +1510,9 @@ export function buildProjectFromSpec(spec: SplashSpec, prompt = ''): Project {
     // Full-screen backdrops and intro panels start locked so clicks on the canvas reach the real content.
     layers: layers.map((l, i) => ({
       ...l, zIndex: i, depth: l.depth ?? DEPTH_BY_NAME[l.name],
-      ...(LOCKED_NAMES.has(l.name) || l.name.startsWith('Intro ') ? { locked: true } : {}),
+      ...(LOCKED_NAMES.has(l.name) || l.name.startsWith('Intro ') || l.name.startsWith('Outro ') ? { locked: true } : {}),
     })),
+    spec,
     camera: spec.camera === 'none' ? undefined : {
       ...CAMERA_PRESETS[spec.camera],
       // With an opening transition the camera waits for it, and never starts wider than the frame

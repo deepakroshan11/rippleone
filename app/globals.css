@@ -726,3 +726,24 @@ code, pre {
 @media (max-width: 1100px) {
   .st { grid-template-columns: 220px minmax(0, 1fr) 260px; }
 }
+.st-end { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed rgba(0,0,0,0.25); z-index: 5; pointer-events: none; }
+.st-end-handle { position: absolute; top: 2px; width: 14px; height: 22px; border-radius: 4px; background: #1D1D1F; z-index: 7; cursor: ew-resize; touch-action: none; }
+.st-end-handle::after { content: ''; position: absolute; left: 5px; top: 5px; bottom: 5px; width: 4px; border-left: 1px solid #fff; border-right: 1px solid #fff; opacity: .7; }
+
+/* Studio: context bar, design panel, segmented control */
+.st-ctx { height: 46px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #fff; border-bottom: 1px solid var(--line); flex-shrink: 0; overflow-x: auto; }
+.st-ctx.muted { color: var(--color-text-muted); font-size: 12.5px; }
+.st-ctx-name { font-weight: 600; font-size: 12.5px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-swatch-row { display: flex; gap: 8px; margin-bottom: 10px; }
+.st-colorway { width: 34px; height: 34px; border-radius: 10px; border: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12); transition: transform .12s; }
+.st-colorway:hover { transform: scale(1.08); }
+.st-font-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.st-font { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--line); background: #fff; cursor: pointer; color: var(--color-text-primary); }
+.st-font span { font-size: 24px; line-height: 1.1; }
+.st-font small { font-size: 10.5px; color: var(--color-text-muted); }
+.st-font:hover { background: var(--soft); }
+.st-font.on { border-color: var(--color-accent); background: var(--sel); }
+.st-hint { font-size: 11.5px; color: var(--color-text-muted); line-height: 1.45; }
+.st-seg { display: inline-flex; background: var(--soft); border-radius: 8px; padding: 2px; }
+.st-seg button { border: 0; background: transparent; font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 6px; cursor: pointer; color: var(--color-text-muted); }
+.st-seg button.on { background: #fff; color: var(--color-text-primary); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }

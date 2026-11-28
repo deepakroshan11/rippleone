@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect, useRef } from 'react';
-import type { Project, ProjectOperation } from '@/types/project';
+import type { Layer, Project, ProjectOperation } from '@/types/project';
 
 type Mode = 'generate' | 'edit';
 
@@ -24,13 +24,19 @@ interface AIPanelProps {
   onOperations: (ops: ProjectOperation[]) => void;
   /** Receives a fully generated project (shown as an AI preview). */
   onProject?: (project: Project) => void;
+  /** Element selected on the canvas — AI edits target it. */
+  selectedLayer?: Layer | null;
+  /** Undo the last change (shown after an AI edit). */
+  onUndo?: () => void;
+  /** Handle "change this icon to …" locally; return true if handled. */
+  onIconRequest?: (text: string) => boolean;
   /** Generate this immediately on mount (prompt typed on the home page). */
   initialPrompt?: string;
 }
 
 interface Status { engine: string; model: string }
 
-export function AIPanel({ project, onOperations, onProject, initialPrompt }: AIPanelProps) {
+export function AIPanel({ project, onOperations, onProject, initialPrompt, selectedLayer, onUndo, onIconRequest }: AIPanelProps) {
   const [mode, setMode] = useState<Mode>(onProject ? 'generate' : 'edit');
   const [prompt, setPrompt] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -53,6 +59,11 @@ export function AIPanel({ project, onOperations, onProject, initialPrompt }: AIP
     setWarning(null);
 
     try {
+      if (mode === 'edit' && onIconRequest?.(text)) {
+        setResult('Icon changed. Undo anytime.');
+        setPrompt('');
+        return;
+      }
       if (mode === 'generate') {
         const res = await fetch('/api/ai/generate', {
           method: 'POST',
@@ -69,7 +80,10 @@ export function AIPanel({ project, onOperations, onProject, initialPrompt }: AIP
         const res = await fetch('/api/ai/modify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt: text, project }),
+          // Tell the AI which element the user means ("this", "it") when something is selected.
+        body: JSON.stringify({ prompt: selectedLayer
+          ? `The user selected the layer with id "${selectedLayer.id}" (${selectedLayer.name}, a ${selectedLayer.type} layer). Apply this request to that layer: ${text}`
+          : text, project }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'AI request failed');
@@ -86,7 +100,7 @@ export function AIPanel({ project, onOperations, onProject, initialPrompt }: AIP
     } finally {
       setIsLoading(false);
     }
-  }, [mode, refine, spec, project, onOperations, onProject, isLoading]);
+  }, [mode, refine, spec, project, onOperations, onProject, isLoading, selectedLayer, onIconRequest]);
 
   const startedRef = useRef(false);
   useEffect(() => {
@@ -96,8 +110,15 @@ export function AIPanel({ project, onOperations, onProject, initialPrompt }: AIP
   }, [initialPrompt, run]);
 
   const isAI = status && status.engine !== 'built-in';
-  const examples = mode === 'generate' ? GENERATE_EXAMPLES : EDIT_ACTIONS;
-  const placeholder = mode === 'generate'
+  // Suggestions that fit what is selected right now.
+  const contextual = !selectedLayer ? EDIT_ACTIONS
+    : selectedLayer.type === 'text' ? ['Make this text bigger', 'Use an elegant serif font', 'Make it white', 'Animate it with a pop']
+    : selectedLayer.type === 'image' ? ['Change this icon to a coffee cup', 'Make it bigger', 'Make it float gently', 'Remove it']
+    : ['Make it brand blue', 'Make it more rounded', 'Make it fade in slowly', 'Remove it'];
+  const examples = mode === 'generate' ? GENERATE_EXAMPLES : contextual;
+  const placeholder = mode === 'edit' && selectedLayer
+    ? `Editing "${selectedLayer.name}" — say what to change (e.g. ${selectedLayer.type === 'image' ? 'make it a rocket' : selectedLayer.type === 'text' ? 'say Hello World' : 'make it pink'})`
+    : mode === 'generate'
     ? (spec && refine ? 'e.g. make it warmer, add a tagline "Hear the future"' : 'Describe your app: name, what it does, the vibe…')
     : 'e.g. change the title to Ripple, navy background, faster motion';
 
@@ -180,7 +201,12 @@ export function AIPanel({ project, onOperations, onProject, initialPrompt }: AIP
 
       {error && <div style={note('#F87171')}>{error}</div>}
       {warning && <div style={note('#FBBF24')}>{warning}</div>}
-      {result && <div style={note('#38BDF8')}>{result}</div>}
+      {result && (
+        <div style={{ ...note('#0A84FF'), display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ flex: 1 }}>{result}</span>
+          {mode === 'edit' && onUndo && <button className="st-btn" style={{ height: 26 }} onClick={() => { onUndo(); setResult(null); }}>Undo</button>}
+        </div>
+      )}
 
       <div style={{ marginTop: 'auto' }}>
         <div style={{
