@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import type { Project, Layer, TextLayer, ImageLayer, ShapeLayer } from '@/types/project';
+import type { Project, Layer, TextLayer, ImageLayer, ShapeLayer, ParticleLayer } from '@/types/project';
+import { layerFrame, frameStyle, cameraAt } from '@/lib/engine/animate';
 
 interface TemplateMotionPlayerProps {
   project: Project;
@@ -25,10 +26,16 @@ export function TemplateMotionPlayer({
   const startTimeRef = useRef<number | null>(null);
 
   // Default display frame: 1200ms where logo & tagline are fully revealed
-  const defaultPeakTime = initialTime !== undefined ? initialTime : Math.min(1300, project.duration * 0.45);
+  const defaultPeakTime = initialTime !== undefined ? initialTime : Math.round(project.duration * 0.7) /* after the intro transition, before the exit */;
   const [currentTime, setCurrentTime] = useState<number>(defaultPeakTime);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [scale, setScale] = useState<number>(0.26);
+  // Interactive parallax: pointer position over the card in [-1, 1].
+  const [pointer, setPointer] = useState<{ x: number; y: number } | undefined>(undefined);
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setPointer({ x: ((e.clientX - r.left) / r.width - 0.5) * 2, y: ((e.clientY - r.top) / r.height - 0.5) * 2 });
+  };
 
   const playheadRef = useRef<number>(defaultPeakTime);
   playheadRef.current = currentTime;
@@ -100,6 +107,7 @@ export function TemplateMotionPlayer({
   };
 
   const handleMouseLeave = () => {
+    setPointer(undefined);
     if (autoplayOnHover) {
       setIsPlaying(false);
       setCurrentTime(defaultPeakTime);
@@ -121,79 +129,11 @@ export function TemplateMotionPlayer({
     }
   };
 
-  // Compute layer visibility & animation transforms
+  // Shared engine: identical motion in gallery, editor and exports.
   const getLayerStyle = useCallback((layer: Layer) => {
-    const { start, duration: dur, easing = 'ease' } = layer.timeline;
-    const end = start + dur;
-    const enterDur = layer.animation?.enterDuration ?? 600;
-    const exitDur = layer.animation?.exitDuration ?? 400;
-
-    if (currentTime < start || currentTime > end) {
-      return { _visible: false, opacity: 0 };
-    }
-
-    const elapsed = currentTime - start;
-    const timeLeft = end - currentTime;
-    const enterProgress = Math.min(1, elapsed / enterDur);
-    const exitProgress = Math.min(1, Math.max(0, 1 - timeLeft / exitDur));
-
-    const baseOpacity = (layer.opacity === undefined || (layer.opacity === 0 && !!layer.animation?.enter)) ? 1 : layer.opacity;
-    let opacity = baseOpacity;
-    let transform = 'translate(-50%, -50%)';
-
-    const enter = layer.animation?.enter || 'none';
-    const exit = layer.animation?.exit || 'none';
-
-    // Enter
-    if (elapsed < enterDur) {
-      const t = easeFunc(easing, enterProgress);
-      opacity = baseOpacity * t;
-
-      if (enter === 'scaleFade') {
-        const s = 0.82 + 0.18 * t;
-        transform = `translate(-50%, -50%) scale(${s})`;
-      } else if (enter === 'slideUp') {
-        const y = 30 * (1 - t);
-        transform = `translate(-50%, calc(-50% + ${y}px))`;
-      } else if (enter === 'slideDown') {
-        const y = -30 * (1 - t);
-        transform = `translate(-50%, calc(-50% + ${y}px))`;
-      } else if (enter === 'slideLeft') {
-        const x = 30 * (1 - t);
-        transform = `translate(calc(-50% + ${x}px), -50%)`;
-      } else if (enter === 'slideRight') {
-        const x = -30 * (1 - t);
-        transform = `translate(calc(-50% - ${x}px), -50%)`;
-      } else if (enter === 'zoomIn') {
-        const s = 0.6 + 0.4 * t;
-        transform = `translate(-50%, -50%) scale(${s})`;
-      } else if (enter === 'zoomOut') {
-        const s = 1.3 - 0.3 * t;
-        transform = `translate(-50%, -50%) scale(${s})`;
-      }
-    }
-
-    // Exit
-    if (timeLeft < exitDur && timeLeft >= 0) {
-      const t = 1 - easeFunc(easing, exitProgress);
-      opacity = baseOpacity * t;
-      if (exit === 'slideUp') {
-        const y = -25 * (1 - t);
-        transform = `translate(-50%, calc(-50% + ${y}px))`;
-      } else if (exit === 'slideDown') {
-        const y = 25 * (1 - t);
-        transform = `translate(-50%, calc(-50% + ${y}px))`;
-      } else if (exit === 'zoomOut') {
-        const s = 1 - 0.25 * (1 - t);
-        transform = `translate(-50%, -50%) scale(${s})`;
-      } else if (exit === 'scaleFade') {
-        const s = 1 - 0.2 * (1 - t);
-        transform = `translate(-50%, -50%) scale(${s})`;
-      }
-    }
-
-    return { _visible: true, opacity, transform };
-  }, [currentTime]);
+    const f = layerFrame(layer, currentTime, pointer);
+    return { _visible: f.visible, chars: f.chars, ...frameStyle(f, scale) };
+  }, [currentTime, scale, pointer]);
 
   const renderBackground = () => {
     const bg = project.background;
@@ -222,6 +162,8 @@ export function TemplateMotionPlayer({
       top: layer.position.y * scale,
       transform: style.transform,
       opacity: style.opacity,
+      filter: style.filter,
+      clipPath: style.clipPath,
       pointerEvents: 'none',
       userSelect: 'none',
     };
@@ -239,10 +181,11 @@ export function TemplateMotionPlayer({
             color: tl.props.color,
             textAlign: tl.props.align,
             letterSpacing: tl.props.letterSpacing ? `${tl.props.letterSpacing}em` : undefined,
+            textShadow: tl.props.textShadow,
             whiteSpace: 'nowrap',
           }}
         >
-          {tl.props.content}
+          {style.chars < 1 ? tl.props.content.slice(0, Math.ceil(tl.props.content.length * style.chars)) : tl.props.content}
         </div>
       );
     }
@@ -283,6 +226,39 @@ export function TemplateMotionPlayer({
       );
     }
 
+    if (layer.type === 'particle') {
+      const pl = layer as ParticleLayer;
+      const w = (layer.size?.width || project.canvas.width) * scale;
+      const h = (layer.size?.height || project.canvas.height) * scale;
+      // Deterministic pseudo-random placement (same on server and client), gentle drift over time.
+      // Integer hash (exact on every JS engine, unlike Math.sin) so SSR and hydration agree.
+      const rand = (n: number) => {
+        let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+        h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+        return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+      };
+      const r2 = (v: number) => Math.round(v * 100) / 100;
+      const drift = currentTime * 0.00004 * (pl.props.speed || 0.4);
+      return (
+        <div key={layer.id} style={{ ...baseStyle, width: w, height: h }}>
+          {Array.from({ length: Math.min(pl.props.count, 30) }, (_, i) => {
+            const size = Math.max(1, pl.props.size * scale * (0.5 + rand(i + 1) * 0.8));
+            const y = ((rand(i + 101) - drift * (0.5 + rand(i + 7)) + 1) % 1) * 100;
+            return (
+              <div
+                key={i}
+                style={{
+                  position: 'absolute', left: `${r2(rand(i + 51) * 100)}%`, top: `${r2(y)}%`,
+                  width: r2(size), height: r2(size), borderRadius: '50%', background: pl.props.color,
+                  opacity: r2(0.35 + rand(i + 201) * 0.6),
+                }}
+              />
+            );
+          })}
+        </div>
+      );
+    }
+
     return null;
   };
 
@@ -293,6 +269,7 @@ export function TemplateMotionPlayer({
       ref={containerRef}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
+      onPointerMove={handlePointerMove}
       onClick={onSelect || togglePlay}
       className={`phone-splash-frame ${className}`}
       style={{
@@ -336,22 +313,16 @@ export function TemplateMotionPlayer({
           ...renderBackground(),
         }}
       >
-        {sortedLayers.map(layer => {
-          if (layer.visible === false) return null;
-          return renderLayer(layer);
-        })}
+        {(() => {
+          // Whole-scene camera zoom (zoom-in / zoom-out intros).
+          const cam = cameraAt(project, currentTime);
+          return (
+            <div style={{ position: 'absolute', inset: 0, transformOrigin: `${cam.x * scale}px ${cam.y * scale}px`, transform: cam.zoom === 1 ? undefined : `scale(${cam.zoom})` }}>
+              {sortedLayers.map(layer => (layer.visible === false ? null : renderLayer(layer)))}
+            </div>
+          );
+        })()}
       </div>
     </div>
   );
-}
-
-function easeFunc(type: string, t: number): number {
-  switch (type) {
-    case 'linear': return t;
-    case 'ease': return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
-    case 'ease-in': return t * t * t;
-    case 'ease-out': return 1 - Math.pow(1 - t, 3);
-    case 'ease-in-out': return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    default: return t;
-  }
 }

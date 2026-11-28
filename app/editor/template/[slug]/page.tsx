@@ -1,18 +1,12 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Editor from '@/components/editor/Editor';
-import { getTemplateDefinition, ALL_TEMPLATES_LIST } from '@/templates/registry';
+import { getTemplateDefinition, getTemplateProject } from '@/templates/registry';
 import type { Project } from '@/types/project';
 
 interface EditorTemplatePageProps {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ variant?: string }>;
-}
-
-export async function generateStaticParams() {
-  return ALL_TEMPLATES_LIST.map((t) => ({
-    slug: t.slug,
-  }));
+  searchParams: Promise<{ variant?: string; v?: string }>;
 }
 
 export async function generateMetadata({ params }: EditorTemplatePageProps): Promise<Metadata> {
@@ -23,8 +17,9 @@ export async function generateMetadata({ params }: EditorTemplatePageProps): Pro
   };
 }
 
-export default async function EditorTemplatePage({ params }: EditorTemplatePageProps) {
+export default async function EditorTemplatePage({ params, searchParams }: EditorTemplatePageProps) {
   const { slug } = await params;
+  const { v } = await searchParams;
   const template = getTemplateDefinition(slug);
 
   if (!template) {
@@ -32,7 +27,10 @@ export default async function EditorTemplatePage({ params }: EditorTemplatePageP
   }
 
   // Clone project so user edits don't mutate template definition
-  const initialProject: Project = JSON.parse(JSON.stringify(template.project));
+  const variant = Math.max(0, Math.min(4, Number(v) || 0));
+  const initialProject: Project = variant
+    ? getTemplateProject(slug, variant)!
+    : JSON.parse(JSON.stringify(template.project));
 
   return <Editor initialProject={initialProject} />;
 }

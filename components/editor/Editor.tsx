@@ -1,397 +1,323 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import Link from 'next/link';
-import type { Project, Layer, ProjectOperation } from '@/types/project';
+import {
+  ChevronLeft, Download, Grid3x3, Hand, Layers as LayersIcon, Pause, Play, Plus, Redo2, Repeat, Save, SkipBack, SkipForward,
+  Sparkles, StepBack, StepForward, Undo2,
+} from 'lucide-react';
+import type { Layer, Project, ProjectOperation } from '@/types/project';
 import { applyOperations } from '@/lib/engine/apply-operations';
-import { LayerList } from '@/components/editor/LayerList';
-import { PropertiesPanel } from '@/components/editor/PropertiesPanel';
-import { Timeline } from '@/components/editor/Timeline';
-import { PreviewCanvas } from '@/components/editor/PreviewCanvas';
+import {
+  addLayer, duplicateLayer, moveLayerZ, removeLayer, setDuration, splitLayer, updateLayer,
+} from '@/lib/engine/layer-ops';
 import { AIPanel } from '@/components/ai/AIPanel';
-import { ExportPanel } from '@/components/editor/ExportPanel';
+import { StageView } from '@/components/studio/StageView';
+import { TimelinePanel } from '@/components/studio/TimelinePanel';
+import { Inspector } from '@/components/studio/Inspector';
+import { ElementsPanel, LayersPanel } from '@/components/studio/LeftPanels';
+import { ExportDialog } from '@/components/studio/ExportDialog';
 
 interface EditorProps {
   initialProject: Project;
+  initialPanel?: 'layers' | 'ai' | 'export';
+  /** Prompt from the home page: generated on open and applied directly. */
+  initialPrompt?: string;
 }
 
-type ActivePanel = 'layers' | 'ai' | 'export';
+// ---------- history (one undo step per gesture) ----------
+interface State { project: Project; past: Project[]; future: Project[]; gesture: Project | null }
+type Action =
+  | { type: 'edit'; fn: (p: Project) => Project; final: boolean }
+  | { type: 'replace'; project: Project; record: boolean }
+  | { type: 'undo' } | { type: 'redo' };
 
-export default function Editor({ initialProject }: EditorProps) {
-  const [project, setProject] = useState<Project>(initialProject);
-  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  // Default playhead to poster frame where branding, logo, and icons are fully visible!
-  const defaultPosterTime = Math.min(1250, Math.round((initialProject.duration || 3000) * 0.45));
-  const [currentTime, setCurrentTime] = useState(defaultPosterTime);
-  const [activePanel, setActivePanel] = useState<ActivePanel>('layers');
-  const [history, setHistory] = useState<Project[]>([]);
-  const [future, setFuture] = useState<Project[]>([]);
-  const [isSaving, setIsSaving] = useState(false);
+function reducer(s: State, a: Action): State {
+  switch (a.type) {
+    case 'edit': {
+      const next = a.fn(s.project);
+      if (next === s.project) {
+        // A gesture that ends without a further change still becomes one undo step.
+        return a.final && s.gesture ? { project: s.project, past: [...s.past.slice(-79), s.gesture], future: [], gesture: null } : s;
+      }
+      if (!a.final) return { ...s, project: next, gesture: s.gesture ?? s.project };
+      return { project: next, past: [...s.past.slice(-79), s.gesture ?? s.project], future: [], gesture: null };
+    }
+    case 'replace':
+      return a.record
+        ? { project: a.project, past: [...s.past.slice(-79), s.project], future: [], gesture: null }
+        : { ...s, project: a.project, gesture: null };
+    case 'undo':
+      if (!s.past.length) return s;
+      return { project: s.past[s.past.length - 1], past: s.past.slice(0, -1), future: [s.project, ...s.future], gesture: null };
+    case 'redo':
+      if (!s.future.length) return s;
+      return { project: s.future[0], past: [...s.past, s.project], future: s.future.slice(1), gesture: null };
+  }
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+function timecode(ms: number, fps: number) {
+  const s = Math.floor(ms / 1000);
+  return `${pad(Math.floor(s / 60))}:${pad(s % 60)}:${pad(Math.floor((ms % 1000) / (1000 / fps)))}`;
+}
+
+type LeftTab = 'layers' | 'elements' | 'ai';
+
+export default function Editor({ initialProject, initialPanel = 'layers', initialPrompt }: EditorProps) {
+  const [state, dispatch] = useReducer(reducer, { project: initialProject, past: [], future: [], gesture: null });
+  const { project } = state;
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [time, setTime] = useState(Math.round((initialProject.duration || 3000) * 0.7));
+  const [playing, setPlaying] = useState(false);
+  const [loop, setLoop] = useState(true);
+  const [speed, setSpeed] = useState(1);
+  const [zoom, setZoom] = useState<'fit' | number>('fit');
+  const [guides, setGuides] = useState(false);
+  const [interactive, setInteractive] = useState(false);
+  const [tab, setTab] = useState<LeftTab>(initialPanel === 'ai' || initialPrompt ? 'ai' : 'layers');
   const [aiVariant, setAiVariant] = useState<Project | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [saved, setSaved] = useState(false);
 
-  // Restore custom project if variant=custom is present in URL
+  const shown = aiVariant ?? project;
+  const fps = project.canvas.fps || 30;
+  const selected = project.layers.find(l => l.id === selectedId) ?? null;
+  const edit = useCallback((fn: (p: Project) => Project, final = true) => dispatch({ type: 'edit', fn, final }), []);
+
+  // Restore a saved project (?saved=id) or a customised template (?variant=custom).
   useEffect(() => {
-    if (typeof window === 'undefined') return;
     try {
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('variant') === 'custom') {
-        const pathParts = window.location.pathname.split('/');
-        const slug = pathParts[pathParts.length - 1];
-        if (slug) {
-          const cached = localStorage.getItem(`custom_project_${slug}`);
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            if (parsed && parsed.layers && parsed.canvas) {
-              setProject(parsed);
-            }
-          }
-        }
-      }
+      const params = new URLSearchParams(window.location.search);
+      const savedId = params.get('saved');
+      const key = savedId ? `project-${savedId}` : params.get('variant') === 'custom'
+        ? `custom_project_${window.location.pathname.split('/').pop()}` : null;
+      const raw = key ? localStorage.getItem(key) : null;
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed?.layers && parsed?.canvas) dispatch({ type: 'replace', project: parsed, record: false });
     } catch (e) {
-      console.warn('Could not restore cached custom project', e);
+      console.warn('Could not restore project', e);
     }
   }, []);
 
-  const selectedLayer = project.layers.find(l => l.id === selectedLayerId) || null;
-
-  // --- History management ---
-  const pushHistory = useCallback((prev: Project) => {
-    setHistory(h => [...h.slice(-49), prev]);
-    setFuture([]);
-  }, []);
-
-  const updateProject = useCallback((updater: (p: Project) => Project) => {
-    setProject(prev => {
-      pushHistory(prev);
-      return updater(prev);
-    });
-  }, [pushHistory]);
-
-  const undo = useCallback(() => {
-    setHistory(h => {
-      if (h.length === 0) return h;
-      const prev = h[h.length - 1];
-      setFuture(f => [project, ...f]);
-      setProject(prev);
-      return h.slice(0, -1);
-    });
-  }, [project]);
-
-  const redo = useCallback(() => {
-    setFuture(f => {
-      if (f.length === 0) return f;
-      const next = f[0];
-      setHistory(h => [...h, project]);
-      setProject(next);
-      return f.slice(1);
-    });
-  }, [project]);
-
-  // --- AI operations ---
-  const applyAIOperations = useCallback((ops: ProjectOperation[]) => {
-    const variant = applyOperations(project, ops);
-    setAiVariant(variant);
-    setCurrentTime(t => (t < 400 ? Math.min(1200, variant.duration * 0.45) : t));
-  }, [project]);
-
-  const acceptAIVariant = useCallback(() => {
-    if (!aiVariant) return;
-    pushHistory(project);
-    setProject(aiVariant);
-    setAiVariant(null);
-  }, [aiVariant, project, pushHistory]);
-
-  const rejectAIVariant = useCallback(() => {
-    setAiVariant(null);
-  }, []);
-
-  // --- Layer selection ---
-  const handleLayerSelect = useCallback((id: string | null) => {
-    setSelectedLayerId(id);
-  }, []);
-
-  // --- Layer update ---
-  const handleLayerUpdate = useCallback((layerId: string, changes: Partial<Layer>) => {
-    updateProject(p => applyOperations(p, [{
-      type: 'update_layer',
-      layerId,
-      changes,
-    }]));
-  }, [updateProject]);
-
-  // --- Save ---
-  const handleSave = useCallback(async () => {
-    setIsSaving(true);
-    try {
-      // In production, this would save to Supabase
-      localStorage.setItem(`project-${project.id}`, JSON.stringify(project));
-      console.log('Project saved locally');
-    } finally {
-      setTimeout(() => setIsSaving(false), 800);
-    }
-  }, [project]);
-
-  const handleTogglePlay = useCallback(() => {
-    setIsPlaying(playing => {
-      if (!playing) {
-        if (currentTime >= project.duration - 40) {
-          setCurrentTime(0);
-        }
-        return true;
+  // ---------- playback ----------
+  const timeRef = useRef(time);
+  useEffect(() => { timeRef.current = time; }, [time]);
+  useEffect(() => {
+    if (!playing) return;
+    let raf = 0;
+    let last = performance.now();
+    const D = shown.duration;
+    const tick = (now: number) => {
+      const next = timeRef.current + (now - last) * speed;
+      last = now;
+      if (next >= D) {
+        if (loop) { timeRef.current = 0; setTime(0); } else { setTime(D); setPlaying(false); return; }
+      } else {
+        timeRef.current = next;
+        setTime(next);
       }
-      return false;
-    });
-  }, [currentTime, project.duration]);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, loop, speed, shown.duration]);
 
-  const displayProject = aiVariant || project;
+  const seek = useCallback((t: number) => {
+    const v = Math.max(0, Math.min(shown.duration, t));
+    timeRef.current = v;
+    setTime(v);
+  }, [shown.duration]);
+  const togglePlay = useCallback(() => {
+    if (!playing && timeRef.current >= shown.duration - 20) seek(0);
+    setPlaying(p => !p);
+  }, [playing, shown.duration, seek]);
+  const step = (frames: number) => { setPlaying(false); seek(timeRef.current + (frames * 1000) / fps); };
+
+  // ---------- layer actions ----------
+  const deleteSelected = useCallback(() => {
+    if (!selectedId) return;
+    edit(p => removeLayer(p, selectedId));
+    setSelectedId(null);
+  }, [selectedId, edit]);
+  const duplicateSelected = useCallback(() => {
+    if (!selectedId) return;
+    const r = duplicateLayer(project, selectedId);
+    dispatch({ type: 'replace', project: r.project, record: true });
+    if (r.newId) setSelectedId(r.newId);
+  }, [selectedId, project]);
+  const splitSelected = useCallback(() => {
+    if (!selectedId) return;
+    const r = splitLayer(project, selectedId, timeRef.current);
+    if (r.newId) { dispatch({ type: 'replace', project: r.project, record: true }); setSelectedId(r.newId); }
+  }, [selectedId, project]);
+  const toggle = useCallback((id: string, key: 'visible' | 'locked') => edit(p => {
+    const l = p.layers.find(x => x.id === id);
+    if (!l) return p;
+    return updateLayer(p, id, key === 'visible' ? { visible: l.visible === false } : { locked: !l.locked });
+  }), [edit]);
+  const add = useCallback((layer: Layer) => { edit(p => addLayer(p, layer)); setSelectedId(layer.id); }, [edit]);
+
+  // ---------- AI ----------
+  const autoApply = useRef(Boolean(initialPrompt));
+  const onAIProject = useCallback((generated: Project) => {
+    if (autoApply.current) {
+      autoApply.current = false;
+      dispatch({ type: 'replace', project: generated, record: true });
+    } else {
+      setAiVariant(generated);
+    }
+    setSelectedId(null);
+    seek(0);
+    setPlaying(true);
+  }, [seek]);
+  const onAIOperations = useCallback((ops: ProjectOperation[]) => setAiVariant(applyOperations(project, ops)), [project]);
+
+  // ---------- save ----------
+  const save = useCallback(() => {
+    try {
+      localStorage.setItem(`project-${project.id}`, JSON.stringify({ ...project, updatedAt: new Date().toISOString() }));
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1600);
+    } catch (e) {
+      alert(`Could not save: ${(e as Error).message}`);
+    }
+  }, [project]);
+
+  // ---------- keyboard shortcuts ----------
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      const mod = e.metaKey || e.ctrlKey;
+      const k = e.key.toLowerCase();
+      if (k === ' ') { e.preventDefault(); togglePlay(); }
+      else if (mod && k === 'z') { e.preventDefault(); dispatch({ type: e.shiftKey ? 'redo' : 'undo' }); }
+      else if (mod && k === 'y') { e.preventDefault(); dispatch({ type: 'redo' }); }
+      else if (mod && k === 'd') { e.preventDefault(); duplicateSelected(); }
+      else if (mod && k === 's') { e.preventDefault(); save(); }
+      else if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSelected(); }
+      else if (k === 's') splitSelected();
+      else if (k === 'l') setLoop(v => !v);
+      else if (k === 'escape') setSelectedId(null);
+      else if (k === 'home') seek(0);
+      else if (k === 'end') seek(shown.duration);
+      else if (k === 'arrowleft' || k === 'arrowright') {
+        e.preventDefault();
+        setPlaying(false);
+        seek(timeRef.current + (k === 'arrowleft' ? -1 : 1) * (e.shiftKey ? 10 : 1) * (1000 / fps));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [togglePlay, duplicateSelected, deleteSelected, splitSelected, save, seek, shown.duration, fps]);
 
   return (
-    <div style={{
-      display: 'grid',
-      gridTemplateRows: 'auto 1fr auto',
-      height: '100vh',
-      overflow: 'hidden',
-      background: 'var(--color-bg-base)',
-      fontFamily: 'var(--font-sans)',
-    }}>
-      {/* Header */}
-      <header style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '0.625rem 1rem',
-        background: 'var(--color-bg-surface)',
-        borderBottom: '1px solid var(--color-border)',
-        zIndex: 50,
-      }}>
-        {/* Left */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <Link href="/dashboard" style={{
-            display: 'flex', alignItems: 'center', gap: '0.5rem',
-            textDecoration: 'none', color: 'var(--color-text-secondary)',
-            fontSize: '0.85rem',
-          }}>
-            <span>←</span> Dashboard
-          </Link>
-          <div style={{ width: 1, height: 20, background: 'var(--color-border)' }} />
-          <input
-            type="text"
-            value={project.name}
-            onChange={e => updateProject(p => ({ ...p, name: e.target.value }))}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              outline: 'none',
-              color: 'var(--color-text-primary)',
-              fontWeight: 600,
-              fontSize: '0.95rem',
-              fontFamily: 'var(--font-sans)',
-              minWidth: 200,
-            }}
-            aria-label="Project name"
-          />
-        </div>
-
-        {/* Center — playback */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <button
-            onClick={undo}
-            disabled={history.length === 0}
-            className="btn btn-ghost btn-icon btn-sm"
-            title="Undo (Ctrl+Z)"
-            aria-label="Undo"
-            style={{ fontSize: '0.75rem', padding: '0.35rem 0.6rem' }}
-          >
-            Undo
-          </button>
-          <button
-            onClick={redo}
-            disabled={future.length === 0}
-            className="btn btn-ghost btn-sm"
-            title="Redo (Ctrl+Shift+Z)"
-            aria-label="Redo"
-            style={{ fontSize: '0.75rem', padding: '0.35rem 0.6rem' }}
-          >
-            Redo
-          </button>
-          <div style={{ width: 1, height: 18, background: 'var(--color-border)' }} />
-          <button
-            onClick={handleTogglePlay}
-            className="btn btn-primary btn-sm"
-            aria-label={isPlaying ? 'Pause preview' : 'Play preview'}
-            style={{ minWidth: 76 }}
-          >
-            {isPlaying ? 'Pause' : currentTime >= project.duration - 40 ? 'Replay' : 'Play'}
-          </button>
-          <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', minWidth: 60, textAlign: 'center', fontFamily: 'var(--font-mono)' }}>
-            {(currentTime / 1000).toFixed(2)}s / {(project.duration / 1000).toFixed(1)}s
-          </span>
-        </div>
-
-        {/* Right */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          {aiVariant && (
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--color-ai)', alignSelf: 'center' }}>AI Preview</span>
-              <button onClick={acceptAIVariant} className="btn btn-primary btn-sm">Apply</button>
-              <button onClick={rejectAIVariant} className="btn btn-secondary btn-sm">Reject</button>
-            </div>
-          )}
-          <button
-            onClick={() => setActivePanel(p => p === 'export' ? 'layers' : 'export')}
-            className="btn btn-secondary btn-sm"
-          >
-            Export
-          </button>
-          <button
-            onClick={handleSave}
-            className="btn btn-primary btn-sm"
-            disabled={isSaving}
-          >
-            {isSaving ? 'Saved' : 'Save'}
-          </button>
-        </div>
+    <div className="st">
+      {/* ---------- toolbar ---------- */}
+      <header className="st-top">
+        <Link href="/" className="st-btn ghost" title="Home"><ChevronLeft size={16} /> Home</Link>
+        <div className="st-sep" />
+        <input className="st-title" value={project.name} aria-label="Project name"
+          onChange={e => { const name = e.target.value; edit(p => ({ ...p, name }), false); }}
+          onBlur={() => edit(p => p, true)} />
+        <button className="st-btn ghost icon" onClick={() => dispatch({ type: 'undo' })} disabled={!state.past.length} title="Undo (Ctrl/⌘ Z)"><Undo2 size={16} /></button>
+        <button className="st-btn ghost icon" onClick={() => dispatch({ type: 'redo' })} disabled={!state.future.length} title="Redo (Ctrl/⌘ ⇧ Z)"><Redo2 size={16} /></button>
+        <div className="grow" />
+        <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>{project.canvas.width}×{project.canvas.height} · {fps} fps · {(project.duration / 1000).toFixed(1)}s</span>
+        <button className="st-btn" onClick={save} title="Save (Ctrl/⌘ S)"><Save size={15} /> {saved ? 'Saved' : 'Save'}</button>
+        <button className="st-btn primary" onClick={() => { setPlaying(false); setExporting(true); }}><Download size={15} /> Export</button>
       </header>
 
-      {/* Main area */}
-      <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr 300px', overflow: 'hidden' }}>
-        {/* Left sidebar */}
-        <div style={{
-          background: 'var(--color-bg-surface)',
-          borderRight: '1px solid var(--color-border)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-        }}>
-          {/* Panel tabs */}
-          <div style={{ display: 'flex', borderBottom: '1px solid var(--color-border)' }}>
-            {(['layers', 'ai'] as const).map(panel => (
-              <button
-                key={panel}
-                onClick={() => setActivePanel(panel)}
-                style={{
-                  flex: 1,
-                  padding: '0.625rem',
-                  background: activePanel === panel ? 'var(--color-bg-elevated)' : 'transparent',
-                  border: 'none',
-                  borderBottom: activePanel === panel ? `2px solid var(--color-accent)` : '2px solid transparent',
-                  color: activePanel === panel ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
-                  cursor: 'pointer',
-                  fontSize: '0.8rem',
-                  fontWeight: 500,
-                  fontFamily: 'var(--font-sans)',
-                  textTransform: 'capitalize',
-                  transition: 'all 0.15s ease',
-                }}
-                aria-pressed={activePanel === panel}
-              >
-                {panel === 'layers' ? 'Layers' : 'AI Assistant'}
-              </button>
-            ))}
+      {/* ---------- left: layers / elements / AI ---------- */}
+      <aside className="st-left">
+        <div className="st-tabs">
+          <button className={`st-tab${tab === 'layers' ? ' on' : ''}`} onClick={() => setTab('layers')}><LayersIcon size={14} /> Layers</button>
+          <button className={`st-tab${tab === 'elements' ? ' on' : ''}`} onClick={() => setTab('elements')}><Plus size={14} /> Elements</button>
+          <button className={`st-tab${tab === 'ai' ? ' on' : ''}`} onClick={() => setTab('ai')}><Sparkles size={14} /> AI</button>
+        </div>
+        {tab === 'layers' && <LayersPanel project={project} selectedId={selectedId} onSelect={setSelectedId} onToggle={toggle}
+          onMove={(id, dir) => edit(p => moveLayerZ(p, id, dir))} />}
+        {tab === 'elements' && <ElementsPanel project={project} time={time} onAdd={add} />}
+        {/* Kept mounted (hidden) so an in-flight AI request and its prompt survive tab switches. */}
+        <div className="st-scroll" style={{ display: tab === 'ai' ? 'block' : 'none' }}>
+          <AIPanel project={project} onOperations={onAIOperations} onProject={onAIProject} initialPrompt={initialPrompt} />
+        </div>
+      </aside>
+
+      {/* ---------- stage + transport ---------- */}
+      <main className="st-stage">
+        {aiVariant && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', background: '#F3F8FF', borderBottom: '1px solid var(--line)', fontSize: 12.5 }}>
+            <Sparkles size={14} color="#0A84FF" /> <b>AI preview</b> — not applied yet.
+            <div style={{ flex: 1 }} />
+            <button className="st-btn" onClick={() => setAiVariant(null)}>Discard</button>
+            <button className="st-btn primary" onClick={() => { dispatch({ type: 'replace', project: aiVariant, record: true }); setAiVariant(null); }}>Apply</button>
           </div>
-
-          <div style={{ flex: 1, overflow: 'hidden' }}>
-            {activePanel === 'layers' && (
-              <LayerList
-                layers={project.layers}
-                selectedLayerId={selectedLayerId}
-                onSelect={handleLayerSelect}
-                onReorder={layers => updateProject(p => ({ ...p, layers }))}
-                onDelete={id => updateProject(p => applyOperations(p, [{ type: 'remove_layer', layerId: id }]))}
-                onDuplicate={id => {
-                  const layer = project.layers.find(l => l.id === id);
-                  if (layer) {
-                    updateProject(p => applyOperations(p, [{
-                      type: 'add_layer',
-                      layer: { ...layer, id: `${layer.id}_copy_${Date.now()}`, name: `${layer.name} (copy)` },
-                    }]));
-                  }
-                }}
-              />
-            )}
-            {activePanel === 'ai' && (
-              <AIPanel
-                project={project}
-                onOperations={applyAIOperations}
-              />
-            )}
-          </div>
-        </div>
-
-        {/* Canvas */}
-        <div style={{
-          background: '#040812',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          position: 'relative',
-          overflow: 'hidden',
-        }}>
-          <PreviewCanvas
-            project={displayProject}
-            isPlaying={isPlaying}
-            currentTime={currentTime}
-            onTimeUpdate={setCurrentTime}
-            onPlayEnd={() => setIsPlaying(false)}
-            selectedLayerId={selectedLayerId}
-            onLayerSelect={handleLayerSelect}
-          />
-          {aiVariant && (
-            <div style={{
-              position: 'absolute',
-              top: 12, left: '50%',
-              transform: 'translateX(-50%)',
-              padding: '0.375rem 0.75rem',
-              background: 'rgba(157,78,221,0.15)',
-              border: '1px solid rgba(157,78,221,0.4)',
-              borderRadius: 20,
-              fontSize: '0.75rem',
-              color: '#bf7fff',
-              backdropFilter: 'blur(10px)',
-            }}>
-              Previewing AI Changes
-            </div>
-          )}
-        </div>
-
-        {/* Right panel */}
-        <div style={{
-          background: 'var(--color-bg-surface)',
-          borderLeft: '1px solid var(--color-border)',
-          overflow: 'hidden',
-          display: 'flex',
-          flexDirection: 'column',
-        }}>
-          {activePanel === 'export' ? (
-            <ExportPanel project={project} />
-          ) : (
-            <PropertiesPanel
-              layer={displayProject.layers.find(l => l.id === selectedLayerId) || null}
-              project={displayProject}
-              onLayerUpdate={handleLayerUpdate}
-              onProjectUpdate={(changes) => updateProject(p => ({ ...p, ...changes }))}
-            />
-          )}
-        </div>
-      </div>
-
-      {/* Timeline */}
-      <div style={{
-        background: 'var(--color-bg-surface)',
-        borderTop: '1px solid var(--color-border)',
-        height: 180,
-        overflow: 'hidden',
-      }}>
-        <Timeline
-          project={project}
-          currentTime={currentTime}
-          selectedLayerId={selectedLayerId}
-          onTimeChange={setCurrentTime}
-          onLayerSelect={handleLayerSelect}
-          onLayerUpdate={handleLayerUpdate}
+        )}
+        <StageView
+          project={shown}
+          time={time}
+          selectedId={aiVariant ? null : selectedId}
+          onSelect={id => { if (!aiVariant) setSelectedId(id); }}
+          onMove={(id, position, final) => edit(p => updateLayer(p, id, { position }), final)}
+          zoom={zoom}
+          interactive={interactive}
+          guides={guides}
         />
-      </div>
+        <div className="st-transport">
+          <button className="st-btn ghost icon" onClick={() => seek(0)} title="Go to start (Home)"><SkipBack size={15} /></button>
+          <button className="st-btn ghost icon" onClick={() => step(-1)} title="Previous frame (←)"><StepBack size={15} /></button>
+          <button className="st-btn primary icon" onClick={togglePlay} title="Play / pause (Space)" style={{ width: 36, borderRadius: 18 }}>
+            {playing ? <Pause size={15} /> : <Play size={15} style={{ marginLeft: 2 }} />}
+          </button>
+          <button className="st-btn ghost icon" onClick={() => step(1)} title="Next frame (→)"><StepForward size={15} /></button>
+          <button className="st-btn ghost icon" onClick={() => seek(shown.duration)} title="Go to end (End)"><SkipForward size={15} /></button>
+          <span className="st-time">{timecode(time, fps)} / {timecode(shown.duration, fps)}</span>
+          <button className={`st-btn ghost icon${loop ? ' on' : ''}`} onClick={() => setLoop(v => !v)} title="Loop (L)"><Repeat size={15} /></button>
+          <select className="st-select" value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Playback speed">
+            <option value={0.25}>0.25×</option><option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option>
+          </select>
+          <div style={{ flex: 1 }} />
+          <button className={`st-btn ghost${interactive ? ' on' : ''}`} onClick={() => setInteractive(v => !v)} title="Preview parallax: move the mouse over the canvas">
+            <Hand size={14} /> Interactive
+          </button>
+          <button className={`st-btn ghost icon${guides ? ' on' : ''}`} onClick={() => setGuides(v => !v)} title="Safe-area guides"><Grid3x3 size={15} /></button>
+          <select className="st-select" value={String(zoom)} onChange={e => setZoom(e.target.value === 'fit' ? 'fit' : Number(e.target.value))} aria-label="Zoom">
+            <option value="fit">Fit</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="1">100%</option>
+          </select>
+        </div>
+      </main>
+
+      {/* ---------- inspector ---------- */}
+      <aside className="st-right">
+        <Inspector
+          project={project}
+          layer={selected}
+          onLayer={(changes, final) => { if (selectedId) edit(p => updateLayer(p, selectedId, changes), final); }}
+          onProject={(changes, final) => edit(p => ({ ...p, ...changes }), final)}
+          onDuration={(d, final) => edit(p => setDuration(p, d), final)}
+        />
+      </aside>
+
+      {/* ---------- timeline ---------- */}
+      <TimelinePanel
+        project={shown}
+        time={time}
+        selectedId={selectedId}
+        onSelect={id => { if (!aiVariant) setSelectedId(id); }}
+        onSeek={t => { setPlaying(false); seek(t); }}
+        onClip={(id, timing, final) => edit(p => {
+          const l = p.layers.find(x => x.id === id);
+          return l ? updateLayer(p, id, { timeline: { ...l.timeline, ...timing } }) : p;
+        }, final)}
+        onToggle={toggle}
+        onSplit={splitSelected}
+        onDuplicate={duplicateSelected}
+        onDelete={deleteSelected}
+      />
+
+      {exporting && <ExportDialog project={project} time={time} onClose={() => setExporting(false)} />}
     </div>
   );
 }

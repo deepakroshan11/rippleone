@@ -14,12 +14,8 @@ const nextConfig: NextConfig = {
   // Strict mode for better error detection
   reactStrictMode: true,
 
-  // Environment variable validation
-  env: {
-    OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL || 'http://localhost:11434',
-    AI_MODEL_NAME: process.env.AI_MODEL_NAME || 'qwen3:4b',
-    AI_PROVIDER: process.env.AI_PROVIDER || 'ollama',
-  },
+  // AI keys (GEMINI_API_KEY, GROQ_API_KEY, ...) are read server-side from .env.local.
+  // Do not list them in `env` here: that would inline them into the client bundle.
 };
 
 export default nextConfig;

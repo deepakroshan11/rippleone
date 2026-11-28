@@ -80,6 +80,8 @@ const BLANK_PROJECT: Project = {
   ],
 };
 
-export default function NewProjectPage() {
-  return <Editor initialProject={BLANK_PROJECT} />;
+export default async function NewProjectPage({ searchParams }: { searchParams: Promise<{ prompt?: string }> }) {
+  const { prompt } = await searchParams;
+  const initialPrompt = prompt?.trim().slice(0, 1500) || undefined;
+  return <Editor key={initialPrompt ?? 'blank'} initialProject={BLANK_PROJECT} initialPanel="ai" initialPrompt={initialPrompt} />;
 }

@@ -11,7 +11,13 @@ export const EasingSchema = z.enum([
 export const AnimationTypeSchema = z.enum([
   'fade', 'scaleFade', 'slideUp', 'slideDown', 'slideLeft', 'slideRight',
   'zoomIn', 'zoomOut', 'glitch', 'typewriter', 'glow', 'none',
+  'pop', 'rise', 'blurIn', 'drop', 'spinIn', 'wipe', 'expand', 'flip', 'grow',
+  'shrink', 'clearUp', 'clearDown', 'clearLeft', 'clearRight', 'zoomThrough',
+  'flipY', 'tumble', 'swing', 'zoomDepth',
+  'enterLeft', 'enterRight', 'enterUp', 'enterDown', 'stamp', 'recede',
 ]);
+
+export const IdleTypeSchema = z.enum(['float', 'breathe', 'spin', 'ripple', 'bounce', 'orbit', 'shimmer', 'sway', 'spin3d', 'tilt']);
 
 export const TimelineEntrySchema = z.object({
   start: z.number().min(0),
@@ -26,6 +32,11 @@ export const LayerAnimationSchema = z.object({
   loop: z.boolean().optional(),
   enterDuration: z.number().min(0).optional(),
   exitDuration: z.number().min(0).optional(),
+  idle: IdleTypeSchema.optional(),
+  idlePeriod: z.number().min(100).optional(),
+  idlePhase: z.number().optional(),
+  idleAmount: z.number().optional(),
+  idleSquash: z.number().min(0).max(1).optional(),
 });
 
 export const PositionSchema = z.object({
@@ -87,6 +98,7 @@ const BaseLayerSchema = z.object({
   visible: z.boolean().optional(),
   locked: z.boolean().optional(),
   zIndex: z.number().optional(),
+  depth: z.number().min(-2).max(2).optional(),
   timeline: TimelineEntrySchema,
   animation: LayerAnimationSchema.optional(),
 });
@@ -160,7 +172,16 @@ export const ProjectSchema = z.object({
   canvas: CanvasSchema,
   duration: z.number().min(500).max(30000),
   background: BackgroundSchema,
-  layers: z.array(LayerSchema).max(50),
+  layers: z.array(LayerSchema).max(80),
+  camera: z.object({
+    startZoom: z.number().min(0.2).max(5).optional(),
+    endZoom: z.number().min(0.2).max(5).optional(),
+    inDuration: z.number().min(0).max(10000).optional(),
+    outDuration: z.number().min(0).max(10000).optional(),
+    drift: z.number().min(-0.5).max(0.5).optional(),
+    delay: z.number().min(0).max(10000).optional(),
+    focus: z.object({ x: z.number(), y: z.number() }).optional(),
+  }).optional(),
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
   templateId: z.string().optional(),

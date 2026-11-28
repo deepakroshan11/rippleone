@@ -280,7 +280,7 @@ export function TemplateDetailView({ template }: TemplateDetailViewProps) {
                     <div style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {layer.name}
                     </div>
-                    <div style={{ height: 22, background: 'rgba(255,255,255,0.04)', borderRadius: 4, position: 'relative', overflow: 'hidden' }}>
+                    <div style={{ height: 22, background: 'var(--color-bg-elevated)', borderRadius: 4, position: 'relative', overflow: 'hidden' }}>
                       <div
                         style={{
                           position: 'absolute',

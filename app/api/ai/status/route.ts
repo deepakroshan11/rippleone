@@ -1,25 +1,14 @@
 import { NextResponse } from 'next/server';
-import { OllamaProvider } from '@/lib/ai/ollama-provider';
+import { configuredProviders, modelFor } from '@/lib/ai/llm';
 
-const OLLAMA_BASE_URL = process.env.OLLAMA_BASE_URL || 'http://localhost:11434';
-
+/** Reports which AI engine is active. Never exposes keys. */
 export async function GET() {
-  try {
-    const provider = new OllamaProvider(OLLAMA_BASE_URL);
-    const ollamaConnected = await provider.isAvailable();
-    return NextResponse.json({
-      available: true,
-      ollamaConnected,
-      engine: ollamaConnected ? 'ollama' : 'built-in',
-      model: ollamaConnected ? (process.env.AI_MODEL_NAME || 'qwen3:4b') : 'Built-in Smart Assistant',
-      baseUrl: OLLAMA_BASE_URL,
-    });
-  } catch {
-    return NextResponse.json({
-      available: true,
-      ollamaConnected: false,
-      engine: 'built-in',
-      model: 'Built-in Smart Assistant',
-    });
-  }
+  const providers = configuredProviders();
+  const primary = providers[0];
+  return NextResponse.json({
+    available: true,
+    engine: primary || 'built-in',
+    model: primary ? modelFor(primary) : 'Built-in designer',
+    fallbacks: providers.slice(1),
+  });
 }

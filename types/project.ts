@@ -1,6 +1,14 @@
 // Core Project Types for RippleOne
 export type EasingType = 'linear' | 'ease' | 'ease-in' | 'ease-out' | 'ease-in-out' | 'spring';
-export type AnimationType = 'fade' | 'scaleFade' | 'slideUp' | 'slideDown' | 'slideLeft' | 'slideRight' | 'zoomIn' | 'zoomOut' | 'glitch' | 'typewriter' | 'glow' | 'none';
+export type AnimationType = 'fade' | 'scaleFade' | 'slideUp' | 'slideDown' | 'slideLeft' | 'slideRight' | 'zoomIn' | 'zoomOut' | 'glitch' | 'typewriter' | 'glow' | 'none'
+  | 'pop' | 'rise' | 'blurIn' | 'drop' | 'spinIn' | 'wipe' | 'expand' | 'flip' | 'grow'
+  // exits used by scene transitions
+  | 'shrink' | 'clearUp' | 'clearDown' | 'clearLeft' | 'clearRight' | 'zoomThrough'
+  // 3D entrances
+  | 'flipY' | 'tumble' | 'swing' | 'zoomDepth'
+  | 'enterLeft' | 'enterRight' | 'enterUp' | 'enterDown' | 'stamp' | 'recede';
+/** Continuous motion that runs while a layer is on screen (after/alongside its entrance). */
+export type IdleType = 'float' | 'breathe' | 'spin' | 'ripple' | 'bounce' | 'orbit' | 'shimmer' | 'sway' | 'spin3d' | 'tilt';
 export type LayerType = 'image' | 'text' | 'shape' | 'video' | 'particle' | 'group';
 export type BackgroundType = 'solid' | 'gradient' | 'image' | 'video';
 export type OrientationType = 'portrait' | 'landscape' | 'square';
@@ -18,6 +26,15 @@ export interface LayerAnimation {
   loop?: boolean;
   enterDuration?: number;
   exitDuration?: number;
+  idle?: IdleType;
+  /** Length of one idle cycle in ms (default 2400). */
+  idlePeriod?: number;
+  /** Offset into the idle cycle in ms, to stagger siblings. */
+  idlePhase?: number;
+  /** Strength: px for float/orbit radius, degrees for sway/tilt, fraction for breathe/bounce. */
+  idleAmount?: number;
+  /** Orbit only: vertical squash (0-1) that turns the circle into a tilted 3D ellipse. */
+  idleSquash?: number;
 }
 
 export interface Position { x: number; y: number; }
@@ -74,6 +91,8 @@ export interface BaseLayer {
   visible?: boolean;
   locked?: boolean;
   zIndex?: number;
+  /** Parallax depth for interactive playback: -1 (far) … 1 (near). 0/undefined = fixed. */
+  depth?: number;
   timeline: TimelineEntry;
   animation?: LayerAnimation;
 }
@@ -99,6 +118,19 @@ export type Background = SolidBackground | GradientBackground | ImageBackground;
 
 export interface Canvas { width: number; height: number; fps: number; }
 
+/** Whole-scene zoom ("camera") for zoom-in / zoom-out intros. Zoom 1 = framed normally. */
+export interface Camera {
+  startZoom?: number;
+  endZoom?: number;
+  inDuration?: number;
+  outDuration?: number;
+  /** Slow push (+) or pull (-) while the splash holds, as a fraction (0.05 = 5%). */
+  drift?: number;
+  /** Camera starts moving after this many ms (e.g. after an opening transition). */
+  delay?: number;
+  focus?: Position;
+}
+
 export interface Project {
   id: string;
   version: string;
@@ -108,6 +140,7 @@ export interface Project {
   duration: number;
   background: Background;
   layers: Layer[];
+  camera?: Camera;
   createdAt?: string;
   updatedAt?: string;
   templateId?: string;

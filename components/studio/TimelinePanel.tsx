@@ -1,0 +1,210 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Copy, Eye, EyeOff, Image as ImageIcon, Lock, Repeat, Scissors, Shapes, Sparkles, Trash2, Type, Unlock, ZoomIn, ZoomOut,
+} from 'lucide-react';
+import type { Layer, Project } from '@/types/project';
+
+const HEAD = 196;
+export const TYPE_COLOR: Record<string, string> = { text: '#5E5CE6', image: '#0A84FF', shape: '#FF9F0A', particle: '#BF5AF2' };
+export const TYPE_ICON = { text: Type, image: ImageIcon, shape: Shapes, particle: Sparkles } as const;
+
+interface Props {
+  project: Project;
+  time: number;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  onSeek: (t: number) => void;
+  onClip: (id: string, timing: { start: number; duration: number }, final: boolean) => void;
+  onToggle: (id: string, key: 'visible' | 'locked') => void;
+  onSplit: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}
+
+type DragMode = 'move' | 'left' | 'right';
+
+export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onClip, onToggle, onSplit, onDuplicate, onDelete }: Props) {
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(900);
+  const [zoom, setZoom] = useState(1);
+  const [snapAt, setSnapAt] = useState<number | null>(null);
+  const drag = useRef<{ id: string; mode: DragMode; x: number; start: number; duration: number; moved: boolean } | null>(null);
+  const scrubbing = useRef(false);
+
+  // Keep the selected layer's track in view (layers can be picked on the canvas or in the Layers panel).
+  useEffect(() => {
+    if (!selectedId) return;
+    const el = bodyRef.current?.querySelector(`[data-clip-id="${selectedId}"]`);
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [selectedId]);
+
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const D = project.duration;
+  const pps = Math.max(40, ((width - HEAD - 32) / (D / 1000)) * zoom); // pixels per second
+  const laneW = (D / 1000) * pps + 32;
+  const tracks = useMemo(() => [...project.layers].sort((a, b) => (b.zIndex ?? 0) - (a.zIndex ?? 0)), [project.layers]);
+  const selected = project.layers.find(l => l.id === selectedId);
+
+  // Ruler ticks: finer as you zoom in.
+  const [minor, major] = pps >= 360 ? [100, 500] : pps >= 160 ? [250, 1000] : [500, 1000];
+  const ticks: number[] = [];
+  for (let t = 0; t <= D; t += minor) ticks.push(t);
+
+  const msFromX = (clientX: number, el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    return Math.max(0, Math.min(D, ((clientX - r.left) / pps) * 1000));
+  };
+
+  // ---- clip dragging with snapping ----
+  const snapPoints = (exclude: string) => {
+    const pts = [0, D, time];
+    for (const l of project.layers) if (l.id !== exclude) pts.push(l.timeline.start, l.timeline.start + l.timeline.duration);
+    return pts;
+  };
+  const snap = (v: number, pts: number[]) => {
+    const tol = (8 / pps) * 1000;
+    let best: number | null = null;
+    for (const p of pts) if (Math.abs(p - v) <= tol && (best === null || Math.abs(p - v) < Math.abs(best - v))) best = p;
+    return best;
+  };
+  const compute = (e: React.PointerEvent) => {
+    const d = drag.current!;
+    const dms = ((e.clientX - d.x) / pps) * 1000;
+    const pts = snapPoints(d.id);
+    let start = d.start, duration = d.duration, line: number | null = null;
+    if (d.mode === 'move') {
+      start = Math.max(0, Math.min(D - d.duration, d.start + dms));
+      const s1 = snap(start, pts), s2 = snap(start + d.duration, pts);
+      if (s1 !== null) { start = s1; line = s1; } else if (s2 !== null) { start = s2 - d.duration; line = s2; }
+    } else if (d.mode === 'left') {
+      const end = d.start + d.duration;
+      start = Math.max(0, Math.min(end - 100, d.start + dms));
+      const s = snap(start, pts);
+      if (s !== null && s < end - 100) { start = s; line = s; }
+      duration = end - start;
+    } else {
+      let end = Math.max(d.start + 100, Math.min(D, d.start + d.duration + dms));
+      const s = snap(end, pts);
+      if (s !== null && s > d.start + 100) { end = s; line = s; }
+      duration = end - d.start;
+    }
+    return { start: Math.round(start), duration: Math.round(duration), line };
+  };
+  const down = (e: React.PointerEvent, layer: Layer, mode: DragMode) => {
+    e.stopPropagation();
+    onSelect(layer.id);
+    if (layer.locked) return;
+    drag.current = { id: layer.id, mode, x: e.clientX, start: layer.timeline.start, duration: layer.timeline.duration, moved: false };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const move = (e: React.PointerEvent) => {
+    if (!drag.current) return;
+    if (!drag.current.moved && Math.abs(e.clientX - drag.current.x) < 3) return;
+    drag.current.moved = true;
+    const r = compute(e);
+    setSnapAt(r.line);
+    onClip(drag.current.id, { start: r.start, duration: r.duration }, false);
+  };
+  // compute() reads drag.current, so clear it only after the final calculation.
+  const upWithState = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    if (!d.moved) { drag.current = null; return; }
+    const r = compute(e);
+    drag.current = null;
+    setSnapAt(null);
+    onClip(d.id, { start: r.start, duration: r.duration }, true);
+  };
+
+  return (
+    <div className="st-tl">
+      <div className="st-tl-bar">
+        <button className="st-btn ghost" onClick={onSplit} disabled={!selected} title="Split at playhead (S)"><Scissors size={14} /> Split</button>
+        <button className="st-btn ghost" onClick={onDuplicate} disabled={!selected} title="Duplicate (Ctrl/⌘ D)"><Copy size={14} /> Duplicate</button>
+        <button className="st-btn ghost" onClick={onDelete} disabled={!selected} title="Delete (⌫)"><Trash2 size={14} /> Delete</button>
+        <div className="grow" style={{ flex: 1 }} />
+        <span style={{ fontSize: 11.5, color: 'var(--color-text-muted)' }}>{tracks.length} tracks</span>
+        <div className="st-sep" />
+        <button className="st-btn ghost icon" onClick={() => setZoom(z => Math.max(1, z / 1.5))} title="Zoom out"><ZoomOut size={15} /></button>
+        <input type="range" className="st-range" style={{ width: 110 }} min={1} max={8} step={0.1} value={zoom}
+          onChange={e => setZoom(Number(e.target.value))} aria-label="Timeline zoom" />
+        <button className="st-btn ghost icon" onClick={() => setZoom(z => Math.min(8, z * 1.5))} title="Zoom in"><ZoomIn size={15} /></button>
+        <button className="st-btn ghost" onClick={() => setZoom(1)}>Fit</button>
+      </div>
+
+      <div className="st-tl-body" ref={bodyRef}>
+        <div style={{ width: HEAD + laneW, position: 'relative', minHeight: '100%' }}>
+          <div className="st-ruler">
+            <div className="corner" style={{ width: HEAD }} />
+            <div
+              className="ticks"
+              style={{ width: laneW }}
+              onPointerDown={e => { scrubbing.current = true; e.currentTarget.setPointerCapture(e.pointerId); onSeek(msFromX(e.clientX, e.currentTarget)); }}
+              onPointerMove={e => { if (scrubbing.current) onSeek(msFromX(e.clientX, e.currentTarget)); }}
+              onPointerUp={() => { scrubbing.current = false; }}
+            >
+              {ticks.map(t => (
+                <div key={t} className={`st-tick${t % major === 0 ? ' major' : ''}`} style={{ left: (t / 1000) * pps }}>
+                  {t % major === 0 && <span>{(t / 1000).toFixed(major < 1000 ? 1 : 0)}s</span>}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {tracks.map(layer => {
+            const Icon = TYPE_ICON[layer.type as keyof typeof TYPE_ICON] ?? Shapes;
+            const color = TYPE_COLOR[layer.type] ?? '#8E8E93';
+            const { start, duration } = layer.timeline;
+            const enter = Math.min(duration, layer.animation?.enterDuration ?? 0);
+            const exit = Math.min(duration - enter, layer.animation?.exitDuration ?? 0);
+            const isSel = layer.id === selectedId;
+            return (
+              <div key={layer.id} className={`st-track${isSel ? ' sel' : ''}`}>
+                <div className="st-thead" style={{ width: HEAD }} onClick={() => onSelect(layer.id)}>
+                  <Icon size={13} color={color} />
+                  <span className="nm" title={layer.name}>{layer.name}</span>
+                  <button className="st-btn ghost icon" style={{ width: 22, height: 22 }} title={layer.visible === false ? 'Show' : 'Hide'}
+                    onClick={e => { e.stopPropagation(); onToggle(layer.id, 'visible'); }}>
+                    {layer.visible === false ? <EyeOff size={12} /> : <Eye size={12} />}
+                  </button>
+                  <button className="st-btn ghost icon" style={{ width: 22, height: 22 }} title={layer.locked ? 'Unlock' : 'Lock'}
+                    onClick={e => { e.stopPropagation(); onToggle(layer.id, 'locked'); }}>
+                    {layer.locked ? <Lock size={12} /> : <Unlock size={12} style={{ opacity: 0.35 }} />}
+                  </button>
+                </div>
+                <div className="st-lane" style={{ width: laneW }} onPointerDown={() => onSelect(layer.id)}>
+                  <div
+                    data-clip-id={layer.id}
+                    className={`st-clip${isSel ? ' sel' : ''}${layer.visible === false ? ' off' : ''}`}
+                    style={{ left: (start / 1000) * pps, width: Math.max(6, (duration / 1000) * pps), background: color }}
+                    onPointerDown={e => down(e, layer, 'move')}
+                    onPointerMove={move}
+                    onPointerUp={upWithState}
+                  >
+                    {enter > 0 && <div className="ramp" style={{ left: 0, width: (enter / 1000) * pps, background: 'linear-gradient(90deg, rgba(255,255,255,0.45), rgba(255,255,255,0))' }} />}
+                    {exit > 0 && <div className="ramp" style={{ right: 0, width: (exit / 1000) * pps, background: 'linear-gradient(270deg, rgba(0,0,0,0.22), rgba(0,0,0,0))' }} />}
+                    <span className="lbl">{layer.animation?.idle && <Repeat size={10} style={{ marginRight: 4, verticalAlign: -1 }} />}{layer.name}</span>
+                    <div className="hnd" style={{ left: 0 }} onPointerDown={e => down(e, layer, 'left')} onPointerMove={move} onPointerUp={upWithState} />
+                    <div className="hnd" style={{ right: 0 }} onPointerDown={e => down(e, layer, 'right')} onPointerMove={move} onPointerUp={upWithState} />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+
+          <div className="st-playhead" style={{ left: HEAD + (time / 1000) * pps }} />
+          {snapAt !== null && <div className="st-snap" style={{ left: HEAD + (snapAt / 1000) * pps }} />}
+        </div>
+      </div>
+    </div>
+  );
+}

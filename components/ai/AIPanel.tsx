@@ -1,194 +1,204 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import type { Project, ProjectOperation } from '@/types/project';
 
-const QUICK_ACTIONS = [
-  'Clean white background',
-  'Deep navy theme',
-  'Accelerate to 2.0s',
-  'Enlarge brand title',
-  'Minimalist typography',
+type Mode = 'generate' | 'edit';
+
+const GENERATE_EXAMPLES = [
+  'VoxAI — voice cloning studio, retro recording vibe',
+  'Fitness tracker for busy moms, calm and warm',
+  'Crypto trading game, neon cyberpunk',
+  'Luxury hotel booking app called Aurelle',
+];
+
+const EDIT_ACTIONS = [
+  'Make the background deep navy',
+  'Speed it up to 2 seconds',
+  'Make the brand name bigger',
+  'Use a softer, minimal look',
 ];
 
 interface AIPanelProps {
   project: Project;
   onOperations: (ops: ProjectOperation[]) => void;
+  /** Receives a fully generated project (shown as an AI preview). */
+  onProject?: (project: Project) => void;
+  /** Generate this immediately on mount (prompt typed on the home page). */
+  initialPrompt?: string;
 }
 
-export function AIPanel({ project, onOperations }: AIPanelProps) {
+interface Status { engine: string; model: string }
+
+export function AIPanel({ project, onOperations, onProject, initialPrompt }: AIPanelProps) {
+  const [mode, setMode] = useState<Mode>(onProject ? 'generate' : 'edit');
   const [prompt, setPrompt] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [lastResult, setLastResult] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
+  const [spec, setSpec] = useState<unknown>(null);
+  const [refine, setRefine] = useState(true);
+  const [status, setStatus] = useState<Status | null>(null);
 
-  const handleSubmit = useCallback(async (text: string) => {
-    if (!text.trim()) return;
+  useEffect(() => {
+    fetch('/api/ai/status').then(r => r.json()).then(setStatus).catch(() => setStatus(null));
+  }, []);
+
+  const run = useCallback(async (text: string) => {
+    if (!text.trim() || isLoading) return;
     setIsLoading(true);
     setError(null);
-    setLastResult(null);
+    setResult(null);
+    setWarning(null);
 
     try {
-      const res = await fetch('/api/ai/modify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: text, project }),
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'AI request failed');
-      }
-
-      const data = await res.json();
-      if (data.operations && data.operations.length > 0) {
-        onOperations(data.operations);
-        setLastResult(data.explanation || `Applied ${data.operations.length} modifications.`);
+      if (mode === 'generate') {
+        const res = await fetch('/api/ai/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: text, spec: refine && spec ? spec : undefined }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Generation failed');
+        setSpec(data.spec);
+        onProject?.(data.project);
+        setResult(data.explanation || 'Splash generated. Apply it to keep it.');
+        if (data.warning) setWarning(data.warning);
       } else {
-        setLastResult('No modifications detected. Try specifying colors, title, or timing.');
+        const res = await fetch('/api/ai/modify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: text, project }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'AI request failed');
+        if (data.operations?.length) {
+          onOperations(data.operations);
+          setResult(data.explanation || `Applied ${data.operations.length} change(s).`);
+        } else {
+          setResult('No changes detected. Try naming a colour, the title, or timing.');
+        }
       }
       setPrompt('');
-    } catch (err: any) {
-      setError(err.message || 'Unable to process prompt. Please try again.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to process prompt. Please try again.');
     } finally {
       setIsLoading(false);
     }
-  }, [project, onOperations]);
+  }, [mode, refine, spec, project, onOperations, onProject, isLoading]);
+
+  const startedRef = useRef(false);
+  useEffect(() => {
+    if (!initialPrompt || startedRef.current) return;
+    startedRef.current = true;
+    run(initialPrompt);
+  }, [initialPrompt, run]);
+
+  const isAI = status && status.engine !== 'built-in';
+  const examples = mode === 'generate' ? GENERATE_EXAMPLES : EDIT_ACTIONS;
+  const placeholder = mode === 'generate'
+    ? (spec && refine ? 'e.g. make it warmer, add a tagline "Hear the future"' : 'Describe your app: name, what it does, the vibe…')
+    : 'e.g. change the title to Ripple, navy background, faster motion';
+
+  const chip = (active: boolean): React.CSSProperties => ({
+    flex: 1, padding: '0.4rem', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer',
+    fontFamily: 'var(--font-sans)', borderRadius: 6,
+    border: `1px solid ${active ? 'var(--color-border-active)' : 'var(--color-border)'}`,
+    background: active ? 'var(--color-bg-elevated)' : 'transparent',
+    color: active ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
+  });
+
+  const note = (color: string): React.CSSProperties => ({
+    padding: '0.5rem 0.75rem', borderRadius: 6, fontSize: '0.75rem', lineHeight: 1.4,
+    marginBottom: '0.75rem', color, background: `${color}14`, border: `1px solid ${color}40`,
+  });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', padding: '0.875rem' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.875rem' }}>
-        <span style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--color-text-primary)' }}>
-          AI Assistant
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', padding: '0.875rem', overflowY: 'auto' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+        <span style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--color-text-primary)' }}>AI Designer</span>
+        <span
+          title={status ? `${status.engine} · ${status.model}` : 'Checking…'}
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: 6, padding: '2px 8px', borderRadius: 999,
+            fontSize: '0.68rem', fontWeight: 500,
+            color: isAI ? '#34D399' : '#FBBF24',
+            background: isAI ? 'rgba(52,211,153,0.1)' : 'rgba(251,191,36,0.1)',
+            border: `1px solid ${isAI ? 'rgba(52,211,153,0.3)' : 'rgba(251,191,36,0.3)'}`,
+          }}
+        >
+          <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'currentColor' }} />
+          {status ? (isAI ? status.engine : 'Built-in') : '…'}
         </span>
-        <div style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '2px 8px',
-          borderRadius: 999,
-          background: 'rgba(56, 189, 248, 0.1)',
-          border: '1px solid rgba(56, 189, 248, 0.25)',
-          fontSize: '0.68rem',
-          color: '#38BDF8',
-          fontWeight: 500,
-        }}>
-          <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#38BDF8' }} />
-          Ready
-        </div>
       </div>
 
-      {/* Input Form */}
+      {onProject && (
+        <div style={{ display: 'flex', gap: 6, marginBottom: '0.75rem' }}>
+          <button style={chip(mode === 'generate')} onClick={() => setMode('generate')} aria-pressed={mode === 'generate'}>Generate</button>
+          <button style={chip(mode === 'edit')} onClick={() => setMode('edit')} aria-pressed={mode === 'edit'}>Edit current</button>
+        </div>
+      )}
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.875rem' }}>
         <textarea
           value={prompt}
           onChange={e => setPrompt(e.target.value)}
           onKeyDown={e => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              handleSubmit(prompt);
-            }
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run(prompt); }
           }}
-          placeholder="e.g. Set brand to Ripple, use navy background, speed up motion"
+          placeholder={placeholder}
           disabled={isLoading}
-          rows={3}
-          style={{
-            width: '100%',
-            padding: '0.625rem 0.75rem',
-            background: 'var(--color-bg-elevated)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 8,
-            color: 'var(--color-text-primary)',
-            fontFamily: 'var(--font-sans)',
-            fontSize: '0.8rem',
-            resize: 'none',
-            outline: 'none',
-            lineHeight: 1.5,
-          }}
+          rows={4}
+          maxLength={1500}
           aria-label="AI prompt"
+          style={{
+            width: '100%', padding: '0.625rem 0.75rem', background: 'var(--color-bg-elevated)',
+            border: '1px solid var(--color-border)', borderRadius: 8, color: 'var(--color-text-primary)',
+            fontFamily: 'var(--font-sans)', fontSize: '0.8rem', resize: 'none', outline: 'none', lineHeight: 1.5,
+          }}
         />
 
+        {mode === 'generate' && spec !== null && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: 'var(--color-text-secondary)', cursor: 'pointer' }}>
+            <input type="checkbox" checked={refine} onChange={e => setRefine(e.target.checked)} />
+            Refine the last design (uncheck to start fresh)
+          </label>
+        )}
+
         <button
-          onClick={() => handleSubmit(prompt)}
+          onClick={() => run(prompt)}
           disabled={isLoading || !prompt.trim()}
           className="btn btn-primary"
           style={{ width: '100%', padding: '0.5rem', fontSize: '0.8rem' }}
         >
-          {isLoading ? 'Processing...' : 'Apply AI Changes'}
+          {isLoading
+            ? (mode === 'generate' ? 'Designing…' : 'Applying…')
+            : mode === 'generate' ? (spec && refine ? 'Refine Splash' : 'Generate Splash') : 'Apply AI Changes'}
         </button>
       </div>
 
-      {/* Status Notifications */}
-      {error && (
-        <div style={{
-          padding: '0.5rem 0.75rem',
-          background: 'rgba(239, 68, 68, 0.1)',
-          border: '1px solid rgba(239, 68, 68, 0.25)',
-          borderRadius: 6,
-          fontSize: '0.75rem',
-          color: '#F87171',
-          marginBottom: '0.75rem',
-          lineHeight: 1.4,
-        }}>
-          {error}
-        </div>
-      )}
+      {error && <div style={note('#F87171')}>{error}</div>}
+      {warning && <div style={note('#FBBF24')}>{warning}</div>}
+      {result && <div style={note('#38BDF8')}>{result}</div>}
 
-      {lastResult && (
-        <div style={{
-          padding: '0.5rem 0.75rem',
-          background: 'rgba(56, 189, 248, 0.08)',
-          border: '1px solid rgba(56, 189, 248, 0.2)',
-          borderRadius: 6,
-          fontSize: '0.75rem',
-          color: '#38BDF8',
-          marginBottom: '0.75rem',
-          lineHeight: 1.4,
-        }}>
-          {lastResult}
-        </div>
-      )}
-
-      {/* Quick Prompts */}
       <div style={{ marginTop: 'auto' }}>
         <div style={{
-          fontSize: '0.68rem',
-          color: 'var(--color-text-muted)',
-          marginBottom: '0.5rem',
-          textTransform: 'uppercase',
-          letterSpacing: '0.06em',
-          fontWeight: 600,
+          fontSize: '0.68rem', color: 'var(--color-text-muted)', marginBottom: '0.5rem',
+          textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600,
         }}>
-          Quick Actions
+          {mode === 'generate' ? 'Try' : 'Quick edits'}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {QUICK_ACTIONS.map(action => (
+          {examples.map(action => (
             <button
               key={action}
-              onClick={() => handleSubmit(action)}
+              onClick={() => (mode === 'generate' ? setPrompt(action) : run(action))}
               disabled={isLoading}
               style={{
-                background: 'var(--color-bg-elevated)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 6,
-                color: 'var(--color-text-secondary)',
-                fontSize: '0.75rem',
-                padding: '0.375rem 0.625rem',
-                textAlign: 'left',
-                cursor: 'pointer',
-                fontFamily: 'var(--font-sans)',
-                transition: 'border-color 0.15s, color 0.15s',
-              }}
-              onMouseEnter={e => {
-                const el = e.currentTarget;
-                el.style.borderColor = 'var(--color-border-active)';
-                el.style.color = 'var(--color-text-primary)';
-              }}
-              onMouseLeave={e => {
-                const el = e.currentTarget;
-                el.style.borderColor = 'var(--color-border)';
-                el.style.color = 'var(--color-text-secondary)';
+                background: 'var(--color-bg-elevated)', border: '1px solid var(--color-border)', borderRadius: 6,
+                color: 'var(--color-text-secondary)', fontSize: '0.75rem', padding: '0.375rem 0.625rem',
+                textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font-sans)',
               }}
             >
               {action}
