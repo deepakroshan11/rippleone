@@ -1,12 +1,15 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { Code2, FileArchive, FileJson, Film, Globe, Image as ImageIcon, X } from 'lucide-react';
+import { Code2, FileArchive, FileJson, Film, Globe, Image as ImageIcon, Smartphone, Sparkles, Tablet, X } from 'lucide-react';
 import type { Project } from '@/types/project';
 import { pickVideoFormat, recordVideo, renderPoster } from '@/lib/engine/canvas-render';
 import { createZip } from '@/lib/zip';
+import { buildLottie } from '@/lib/export/lottie';
+import { buildNativeSplash, flutterNativeIcons, NATIVE_README, splashColor } from '@/lib/export/native-splash';
+import { flutterFiles } from '@/lib/export/flutter';
 
-type Kind = 'video' | 'bundle' | 'png' | 'html' | 'react' | 'json';
+type Kind = 'video' | 'lottie' | 'flutter' | 'native' | 'bundle' | 'png' | 'html' | 'react' | 'json';
 
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -76,6 +79,30 @@ Animated splash screen exported from RippleOne (${project.canvas.width}×${proje
           { name: `${name}/poster.png`, data: poster },
           { name: `${name}/README.md`, data: readme },
         ]), `${name}-code.zip`);
+      } else if (kind === 'lottie') {
+        const lottie = await buildLottie(project, { onProgress: setProgress });
+        download(new Blob([JSON.stringify(lottie)], { type: 'application/json' }), `${name}.json`);
+      } else if (kind === 'flutter') {
+        // Lottie animation + widget + native launch-screen config, ready to drop into a Flutter app.
+        const lottie = await buildLottie(project, { onProgress: p => setProgress(p * 0.8) });
+        const bg = splashColor(project);
+        const file = `${name.replace(/-/g, '_')}.json`;
+        const { dart, nativeYaml, readme } = flutterFiles(project, file, bg);
+        const icons = await flutterNativeIcons(project);
+        setProgress(0.95);
+        download(createZip([
+          { name: `${name}_flutter/assets/splash/${file}`, data: JSON.stringify(lottie) },
+          { name: `${name}_flutter/assets/splash/splash_icon.png`, data: icons.icon },
+          { name: `${name}_flutter/assets/splash/splash_icon_android12.png`, data: icons.android12 },
+          { name: `${name}_flutter/lib/splash_screen.dart`, data: dart },
+          { name: `${name}_flutter/flutter_native_splash.yaml`, data: nativeYaml },
+          { name: `${name}_flutter/README.md`, data: readme },
+        ]), `${name}-flutter.zip`);
+      } else if (kind === 'native') {
+        const root = `${name}-native-splash`;
+        const files = await buildNativeSplash(project, root, setProgress);
+        files.push({ name: `${root}/README.md`, data: NATIVE_README(project.name, splashColor(project)) });
+        download(createZip(files), `${root}.zip`);
       } else if (kind === 'json') {
         download(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), `${name}.json`);
       } else {
@@ -95,6 +122,9 @@ Animated splash screen exported from RippleOne (${project.canvas.width}×${proje
 
   const OPTIONS: Array<{ k: Kind; icon: typeof Film; t: string; d: string }> = [
     { k: 'video', icon: Film, t: `Video (${format ? format.ext.toUpperCase() : 'unavailable'})`, d: format ? 'Rendered in your browser, ready for app stores and socials' : 'This browser cannot record video' },
+    { k: 'lottie', icon: Sparkles, t: 'Lottie (.json)', d: 'Vector-timed animation for Android, iOS and web apps (lottie)' },
+    { k: 'flutter', icon: Tablet, t: 'Flutter widget (.zip)', d: 'SplashScreen widget + Lottie asset + native launch-screen config' },
+    { k: 'native', icon: Smartphone, t: 'Android & iOS launch screens (.zip)', d: 'Splash icon at every density, colours, theme, LaunchScreen.storyboard' },
     { k: 'bundle', icon: FileArchive, t: 'Code bundle (.zip)', d: 'HTML + React component + project JSON + poster PNG + README' },
     { k: 'png', icon: ImageIcon, t: 'PNG frame', d: `Still image of the current frame (${(time / 1000).toFixed(2)}s)` },
     { k: 'html', icon: Globe, t: 'Interactive HTML', d: 'One file · parallax on mouse & phone tilt · tap to replay' },
@@ -133,6 +163,12 @@ Animated splash screen exported from RippleOne (${project.canvas.width}×${proje
             </div>
           )}
 
+          {busy && (kind === 'lottie' || kind === 'flutter' || kind === 'native') && (
+            <>
+              <div className="st-progress"><div style={{ width: `${Math.round(progress * 100)}%` }} /></div>
+              <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>Building… {Math.round(progress * 100)}%</div>
+            </>
+          )}
           {busy && kind === 'bundle' && <div style={{ fontSize: 12, color: 'var(--color-text-muted)', margin: '8px 0' }}>Packing code bundle…</div>}
           {busy && kind === 'video' && (
             <>

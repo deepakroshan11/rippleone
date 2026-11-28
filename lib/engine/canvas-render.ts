@@ -1,7 +1,7 @@
 'use client';
 
 import type { Project, Layer, TextLayer, ImageLayer, ShapeLayer, ParticleLayer } from '@/types/project';
-import { layerFrame, cameraAt } from '@/lib/engine/animate';
+import { layerFrame, cameraAt, type Frame } from '@/lib/engine/animate';
 
 /**
  * Canvas renderer: draws any frame of a Project into a 2D canvas using the same
@@ -41,7 +41,7 @@ export async function loadImages(project: Project): Promise<ImageCache> {
 }
 
 /** Wait for web fonts, but never longer than `ms` (a blocked font request must not hang an export). */
-function fontsReady(ms = 2000): Promise<unknown> {
+export function fontsReady(ms = 2000): Promise<unknown> {
   if (typeof document === 'undefined' || !document.fonts) return Promise.resolve();
   return Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, ms))]);
 }
@@ -52,7 +52,7 @@ function hash(n: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-function paintBackground(ctx: CanvasRenderingContext2D, project: Project, W: number, H: number, images: ImageCache) {
+export function paintBackground(ctx: CanvasRenderingContext2D, project: Project, W: number, H: number, images: ImageCache) {
   const bg = project.background;
   if (bg.type === 'solid') {
     ctx.fillStyle = bg.color;
@@ -91,7 +91,11 @@ function applyTextShadow(ctx: CanvasRenderingContext2D, shadow: string | undefin
 }
 
 function drawLayer(ctx: CanvasRenderingContext2D, layer: Layer, time: number, s: number, images: ImageCache, canvasW: number, canvasH: number) {
-  const f = layerFrame(layer, time);
+  drawLayerFrame(ctx, layer, layerFrame(layer, time), time, s, images, canvasW, canvasH);
+}
+
+/** Draw one layer with an explicit animation frame (the Lottie exporter draws each layer in its resting pose). */
+export function drawLayerFrame(ctx: CanvasRenderingContext2D, layer: Layer, f: Frame, time: number, s: number, images: ImageCache, canvasW: number, canvasH: number) {
   if (!f.visible || f.opacity <= 0.001) return;
   ctx.save();
   ctx.globalAlpha = f.opacity;

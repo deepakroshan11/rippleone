@@ -720,7 +720,7 @@ code, pre {
 .st-snap { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--color-accent); z-index: 5; pointer-events: none; }
 
 .st-dim { position: fixed; inset: 0; background: rgba(0,0,0,0.25); backdrop-filter: blur(4px); display: grid; place-items: center; z-index: 100; }
-.st-dialog { width: 460px; max-width: calc(100vw - 32px); background: #fff; border-radius: 16px; box-shadow: var(--shadow-lg); overflow: hidden; }
+.st-dialog { width: 460px; max-width: calc(100vw - 32px); max-height: calc(100vh - 40px); overflow-y: auto; background: #fff; border-radius: 16px; box-shadow: var(--shadow-lg); }
 .st-dialog header { padding: 16px 18px 6px; font-weight: 600; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
 .st-dialog .body { padding: 8px 18px 18px; }
 .st-opt { display: flex; gap: 12px; align-items: center; padding: 11px 12px; border: 1px solid var(--line); border-radius: 11px; margin-bottom: 8px; cursor: pointer; background: #fff; width: 100%; font: inherit; text-align: left; color: inherit; }
