@@ -76,6 +76,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
       </aside>
       <main className="shell-main">{children}</main>
+      {/* Phones: the sidebar is hidden, so the same links sit in a bottom bar. */}
+      <nav className="shell-mnav" aria-label="Main">
+        {NAV.map(({ href, label, icon: Icon }) => (
+          <Link key={href} href={href} className={pathname === href ? 'is-active' : ''}>
+            <Icon size={20} strokeWidth={2} /> {label}
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }

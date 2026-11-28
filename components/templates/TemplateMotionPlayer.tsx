@@ -7,6 +7,8 @@ import { layerFrame, frameStyle, cameraAt } from '@/lib/engine/animate';
 interface TemplateMotionPlayerProps {
   project: Project;
   autoplayOnHover?: boolean;
+  /** Start playing from 0 as soon as it mounts (full-screen preview). */
+  autoPlay?: boolean;
   loop?: boolean;
   initialTime?: number;
   className?: string;
@@ -16,6 +18,7 @@ interface TemplateMotionPlayerProps {
 export function TemplateMotionPlayer({
   project,
   autoplayOnHover = true,
+  autoPlay = false,
   loop = true,
   initialTime,
   className = '',
@@ -26,9 +29,9 @@ export function TemplateMotionPlayer({
   const startTimeRef = useRef<number | null>(null);
 
   // Default display frame: 1200ms where logo & tagline are fully revealed
-  const defaultPeakTime = initialTime !== undefined ? initialTime : Math.round(project.duration * 0.7) /* after the intro transition, before the exit */;
+  const defaultPeakTime = autoPlay ? 0 : initialTime !== undefined ? initialTime : Math.round(project.duration * 0.7) /* after the intro transition, before the exit */;
   const [currentTime, setCurrentTime] = useState<number>(defaultPeakTime);
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [isPlaying, setIsPlaying] = useState<boolean>(autoPlay);
   const [scale, setScale] = useState<number>(0.26);
   // Interactive parallax: pointer position over the card in [-1, 1].
   const [pointer, setPointer] = useState<{ x: number; y: number } | undefined>(undefined);

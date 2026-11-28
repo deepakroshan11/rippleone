@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Copy, Eye, EyeOff, Image as ImageIcon, Lock, Repeat, Scissors, Shapes, Sparkles, Trash2, Type, Unlock, ZoomIn, ZoomOut,
+  ChevronDown, ChevronRight, Copy, Eye, EyeOff, Image as ImageIcon, Lock, Repeat, Scissors, Shapes, Sparkles, Trash2, Type, Unlock, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import type { Layer, Project } from '@/types/project';
 
@@ -38,6 +38,24 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
   const [showAll, setShowAll] = useState(true);
   const drag = useRef<{ id: string; mode: DragMode; x: number; start: number; duration: number; moved: boolean } | null>(null);
   const scrubbing = useRef(false);
+  // Repeated locked pieces (e.g. 6 × "Intro Shutter") collapse into one row; click to expand.
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set());
+  const toggleGroup = (name: string) => setOpenGroups(prev => {
+    const next = new Set(prev);
+    if (next.has(name)) next.delete(name); else next.add(name);
+    return next;
+  });
+  // Laptop: drag the top edge to make the timeline taller/shorter. Default scales with the screen.
+  const [height, setHeight] = useState(290);
+  const sized = useRef(false);
+  const [bodyH, setBodyH] = useState(0);
+  useEffect(() => {
+    if (sized.current) return;
+    sized.current = true;
+    const h = Math.round(Math.max(240, Math.min(420, window.innerHeight * 0.36)));
+    if (h !== 290) requestAnimationFrame(() => setHeight(h));
+  }, []);
+  const resize = useRef<{ y: number; h: number } | null>(null);
 
   // Keep the selected layer's track in view (layers can be picked on the canvas or in the Layers panel).
   useEffect(() => {
@@ -49,7 +67,7 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
   useEffect(() => {
     const el = bodyRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    const ro = new ResizeObserver(() => { setWidth(el.clientWidth); setBodyH(el.clientHeight); });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -89,6 +107,29 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
     .filter(l => showAll || !l.locked || l.id === selectedId)
     .sort((a, b) => (b.zIndex ?? 0) - (a.zIndex ?? 0)), [project.layers, showAll, selectedId]);
   const hidden = project.layers.length - tracks.length;
+  type Row = { kind: 'layer'; layer: Layer } | { kind: 'group'; name: string; layers: Layer[] };
+  const rows = useMemo<Row[]>(() => {
+    const byName = new Map<string, Layer[]>();
+    for (const l of tracks) if (l.locked) byName.set(l.name, [...(byName.get(l.name) ?? []), l]);
+    const out: Row[] = [];
+    const done = new Set<string>();
+    for (const l of tracks) {
+      const same = l.locked ? byName.get(l.name)! : null;
+      const grouped = same && same.length > 1 && !openGroups.has(l.name) && !same.some(x => x.id === selectedId);
+      if (!grouped) { out.push({ kind: 'layer', layer: l }); continue; }
+      if (done.has(l.name)) continue;
+      done.add(l.name);
+      out.push({ kind: 'group', name: l.name, layers: same });
+    }
+    return out;
+  }, [tracks, openGroups, selectedId]);
+  // Shrink rows (28px → 20px) so all tracks fit when there's room; below that, scroll.
+  const rowH = bodyH > 0 ? Math.max(20, Math.min(28, Math.floor((bodyH - 27) / Math.max(1, rows.length)))) : 28;
+  const groupNames = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const l of tracks) if (l.locked) count.set(l.name, (count.get(l.name) ?? 0) + 1);
+    return new Set([...count].filter(([, n]) => n > 1).map(([n]) => n));
+  }, [tracks]);
   const selected = project.layers.find(l => l.id === selectedId);
 
   // Ruler ticks: finer as you zoom in.
@@ -138,8 +179,11 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
   };
   const down = (e: React.PointerEvent, layer: Layer, mode: DragMode) => {
     e.stopPropagation();
+    // On touch screens the first tap only selects, so swiping across clips still scrolls the timeline.
+    const wasSelected = layer.id === selectedId;
     onSelect(layer.id);
     if (layer.locked) return;
+    if (e.pointerType === 'touch' && !wasSelected) return;
     drag.current = { id: layer.id, mode, x: e.clientX, start: layer.timeline.start, duration: layer.timeline.duration, moved: false };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -151,6 +195,7 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
     setSnapAt(r.line);
     onClip(drag.current.id, { start: r.start, duration: r.duration }, false);
   };
+  const cancelDrag = () => { drag.current = null; setSnapAt(null); };
   // compute() reads drag.current, so clear it only after the final calculation.
   const upWithState = (e: React.PointerEvent) => {
     const d = drag.current;
@@ -163,7 +208,16 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
   };
 
   return (
-    <div className="st-tl">
+    <div className="st-tl" style={{ height }}>
+      <div className="st-tl-resize" title="Drag to resize the timeline" aria-hidden
+        onPointerDown={e => { resize.current = { y: e.clientY, h: height }; e.currentTarget.setPointerCapture(e.pointerId); }}
+        onPointerMove={e => {
+          const r = resize.current;
+          if (!r) return;
+          setHeight(Math.round(Math.max(160, Math.min(window.innerHeight - 260, r.h + (r.y - e.clientY)))));
+        }}
+        onPointerUp={() => { resize.current = null; }}
+      />
       <div className="st-tl-bar">
         <button className="st-btn ghost" onClick={onSplit} disabled={!selected} title="Split at playhead (S)"><Scissors size={14} /> <span className="st-lbl">Split</span></button>
         <button className="st-btn ghost" onClick={onDuplicate} disabled={!selected} title="Duplicate (Ctrl/⌘ D)"><Copy size={14} /> <span className="st-lbl">Duplicate</span></button>
@@ -182,7 +236,7 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
         <button className="st-btn ghost st-desk" onClick={() => setZoom(1)}>Fit</button>
       </div>
 
-      <div className="st-tl-body" ref={bodyRef}>
+      <div className="st-tl-body" ref={bodyRef} style={{ ['--row-h' as string]: `${rowH}px` }}>
         <div style={{ width: HEAD + laneW, position: 'relative', minHeight: '100%' }}>
           <div className="st-ruler">
             <div className="corner" style={{ width: HEAD }} />
@@ -192,6 +246,7 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
               onPointerDown={e => { scrubbing.current = true; e.currentTarget.setPointerCapture(e.pointerId); onSeek(msFromX(e.clientX, e.currentTarget)); }}
               onPointerMove={e => { if (scrubbing.current) onSeek(msFromX(e.clientX, e.currentTarget)); }}
               onPointerUp={() => { scrubbing.current = false; }}
+              onPointerCancel={() => { scrubbing.current = false; }}
             >
               {ticks.map(t => (
                 <div key={t} className={`st-tick${t % major === 0 ? ' major' : ''}`} style={{ left: (t / 1000) * pps }}>
@@ -201,7 +256,33 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
             </div>
           </div>
 
-          {tracks.map(layer => {
+          {rows.map(row => {
+            if (row.kind === 'group') {
+              const { name, layers } = row;
+              const first = layers[0];
+              const Icon = TYPE_ICON[first.type as keyof typeof TYPE_ICON] ?? Shapes;
+              const color = TYPE_COLOR[first.type] ?? '#8E8E93';
+              const gStart = Math.min(...layers.map(l => l.timeline.start));
+              const gEnd = Math.max(...layers.map(l => l.timeline.start + l.timeline.duration));
+              return (
+                <div key={`group:${name}`} className="st-track group">
+                  <div className="st-thead" style={{ width: HEAD }} onClick={() => toggleGroup(name)} title={`${layers.length} pieces — click to show each one`}>
+                    <ChevronRight size={13} className="st-chev" />
+                    <Icon size={13} color={color} />
+                    <span className="nm">{name}</span>
+                    <span className="st-count">×{layers.length}</span>
+                  </div>
+                  <div className="st-lane" style={{ width: laneW }}>
+                    <div className="st-clip grouped" onClick={() => toggleGroup(name)}
+                      style={{ left: (gStart / 1000) * pps, width: Math.max(6, ((gEnd - gStart) / 1000) * pps), background: color }}>
+                      <span className="lbl">{name} ×{layers.length}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+            const layer = row.layer;
+            const isOpenGroup = groupNames.has(layer.name) && layer.locked;
             const Icon = TYPE_ICON[layer.type as keyof typeof TYPE_ICON] ?? Shapes;
             const color = TYPE_COLOR[layer.type] ?? '#8E8E93';
             const { start, duration } = layer.timeline;
@@ -211,6 +292,10 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
             return (
               <div key={layer.id} className={`st-track${isSel ? ' sel' : ''}`}>
                 <div className="st-thead" style={{ width: HEAD }} onClick={() => onSelect(layer.id)}>
+                  {isOpenGroup && (
+                    <button className="st-chev-btn" title="Collapse" aria-label={`Collapse ${layer.name}`}
+                      onClick={e => { e.stopPropagation(); toggleGroup(layer.name); }}><ChevronDown size={13} /></button>
+                  )}
                   <Icon size={13} color={color} />
                   <span className="nm" title={layer.name}>{layer.name}</span>
                   <button className="st-btn ghost icon" style={{ width: 22, height: 22 }} title={layer.visible === false ? 'Show' : 'Hide'}
@@ -230,12 +315,13 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
                     onPointerDown={e => down(e, layer, 'move')}
                     onPointerMove={move}
                     onPointerUp={upWithState}
+                    onPointerCancel={cancelDrag}
                   >
                     {enter > 0 && <div className="ramp" style={{ left: 0, width: (enter / 1000) * pps, background: 'linear-gradient(90deg, rgba(255,255,255,0.45), rgba(255,255,255,0))' }} />}
                     {exit > 0 && <div className="ramp" style={{ right: 0, width: (exit / 1000) * pps, background: 'linear-gradient(270deg, rgba(0,0,0,0.22), rgba(0,0,0,0))' }} />}
                     <span className="lbl">{layer.animation?.idle && <Repeat size={10} style={{ marginRight: 4, verticalAlign: -1 }} />}{layer.name}</span>
-                    <div className="hnd" style={{ left: 0 }} onPointerDown={e => down(e, layer, 'left')} onPointerMove={move} onPointerUp={upWithState} />
-                    <div className="hnd" style={{ right: 0 }} onPointerDown={e => down(e, layer, 'right')} onPointerMove={move} onPointerUp={upWithState} />
+                    <div className="hnd" style={{ left: 0 }} onPointerDown={e => down(e, layer, 'left')} onPointerMove={move} onPointerUp={upWithState} onPointerCancel={cancelDrag} />
+                    <div className="hnd" style={{ right: 0 }} onPointerDown={e => down(e, layer, 'right')} onPointerMove={move} onPointerUp={upWithState} onPointerCancel={cancelDrag} />
                   </div>
                 </div>
               </div>

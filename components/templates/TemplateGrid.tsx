@@ -4,12 +4,13 @@ import { useMemo, useState, type ComponentType } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Clapperboard, Gamepad2, Gem, GraduationCap, HeartPulse, MessageCircle, Music, PartyPopper,
-  Plane, Search, Shirt, ShoppingBag, Sparkles, Utensils, Wallet,
+  Maximize2, Plane, Search, Shirt, ShoppingBag, Sparkles, Utensils, Wallet,
 } from 'lucide-react';
 import type { LibraryTemplate } from '@/lib/templates/splash-library';
 import { templateProject } from '@/lib/templates/template-project';
 import { paletteVariants } from '@/lib/graphics/palette';
 import { TemplateMotionPlayer } from '@/components/templates/TemplateMotionPlayer';
+import { FullscreenPreview } from '@/components/templates/FullscreenPreview';
 
 type Icon = ComponentType<{ size?: number; strokeWidth?: number }>;
 
@@ -45,13 +46,17 @@ function TemplateCard({ t }: { t: LibraryTemplate }) {
   const variants = useMemo(() => paletteVariants(t.spec.palette), [t.spec.palette]);
   const [variant, setVariant] = useState(0);
   const project = useMemo(() => templateProject(t, variant), [t, variant]);
+  const [full, setFull] = useState(false);
+  const open = () => router.push(`/editor/template/${t.slug}${variant ? `?v=${variant}` : ''}`);
   return (
     <div className="tcard">
-      <TemplateMotionPlayer
-        key={variant}
-        project={project}
-        onSelect={() => router.push(`/editor/template/${t.slug}${variant ? `?v=${variant}` : ''}`)}
-      />
+      <div className="tcard-media">
+        <TemplateMotionPlayer key={variant} project={project} onSelect={open} />
+        <button className="tcard-full" onClick={() => setFull(true)} aria-label={`Preview ${t.name} full screen`} title="Full-screen preview">
+          <Maximize2 size={15} />
+        </button>
+      </div>
+      {full && <FullscreenPreview project={project} onClose={() => setFull(false)} action={{ label: 'Use this template', onClick: open }} />}
       <div className="tcard-name">{t.name}</div>
       <div className="swatches" role="radiogroup" aria-label={`${t.name} colours`}>
         {variants.map((v, i) => (

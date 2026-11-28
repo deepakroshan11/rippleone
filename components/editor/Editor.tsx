@@ -4,7 +4,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ChevronLeft, Download, Grid3x3, Hand, Layers as LayersIcon, Pause, Play, Plus, Redo2, Repeat, Save, SkipBack, SkipForward,
-  Sparkles, StepBack, StepForward, Undo2, Upload, Palette, SlidersHorizontal, GanttChart,
+  Sparkles, StepBack, StepForward, Undo2, Upload, Palette, SlidersHorizontal, GanttChart, Maximize2,
 } from 'lucide-react';
 import { ProjectSchema } from '@/lib/validation/project-schema';
 import type { Layer, Project, ProjectOperation } from '@/types/project';
@@ -20,6 +20,7 @@ import { ElementsPanel, LayersPanel } from '@/components/studio/LeftPanels';
 import { ExportDialog } from '@/components/studio/ExportDialog';
 import { DesignPanel } from '@/components/studio/DesignPanel';
 import { ContextBar } from '@/components/studio/ContextBar';
+import { FullscreenPreview } from '@/components/templates/FullscreenPreview';
 import { buildProjectFromSpec } from '@/lib/ai/spec-builder';
 import { SplashSpecSchema, type SplashSpec } from '@/lib/ai/splash-spec';
 import { ICON_NAMES } from '@/lib/graphics/icon-data';
@@ -131,6 +132,8 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
   const openLeft = (t: LeftTab) => { setTab(t); setSheet('left'); };
   const [aiVariant, setAiVariant] = useState<Project | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [fullPreview, setFullPreview] = useState(false);
+  const closeFull = useCallback(() => setFullPreview(false), []);
   const [saved, setSaved] = useState(false);
 
   const shown = aiVariant ?? project;
@@ -398,6 +401,7 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
           <button className="st-btn ghost icon st-desk" onClick={() => seek(shown.duration)} title="Go to end (End)"><SkipForward size={15} /></button>
           <span className="st-time">{timecode(time, fps)} / {timecode(shown.duration, fps)}</span>
           <button className={`st-btn ghost icon${loop ? ' on' : ''}`} onClick={() => setLoop(v => !v)} title="Loop (L)"><Repeat size={15} /></button>
+          <button className="st-btn ghost icon" onClick={() => { setPlaying(false); setFullPreview(true); }} title="Full-screen preview" aria-label="Full-screen preview"><Maximize2 size={15} /></button>
           <select className="st-select st-desk" value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Playback speed">
             <option value={0.25}>0.25×</option><option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option>
           </select>
@@ -462,6 +466,7 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
       </nav>
 
       {/* Export what is on screen — including an AI preview that hasn't been applied yet. */}
+      {fullPreview && <FullscreenPreview project={shown} onClose={closeFull} />}
       {exporting && <ExportDialog project={shown} time={time} onClose={() => setExporting(false)} />}
     </div>
   );
