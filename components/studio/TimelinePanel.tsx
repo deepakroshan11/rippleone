@@ -6,7 +6,8 @@ import {
 } from 'lucide-react';
 import type { Layer, Project } from '@/types/project';
 
-const HEAD = 196;
+const HEAD_WIDE = 196;
+const HEAD_PHONE = 104;
 export const TYPE_COLOR: Record<string, string> = { text: '#5E5CE6', image: '#0A84FF', shape: '#FF9F0A', particle: '#BF5AF2' };
 export const TYPE_ICON = { text: Type, image: ImageIcon, shape: Shapes, particle: Sparkles } as const;
 
@@ -54,6 +55,8 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
   }, []);
 
   const D = project.duration;
+  // Narrow track names on phones so the clips get most of the width.
+  const HEAD = width < 560 ? HEAD_PHONE : HEAD_WIDE;
   // While the end marker is dragged, keep the scale fixed so the marker tracks the mouse.
   const endDrag = useRef<{ x: number; d: number; pps: number } | null>(null);
   const [frozenPps, setFrozenPps] = useState<number | null>(null);
@@ -79,7 +82,7 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
     if (!el || !playing) return;
     const x = HEAD + (time / 1000) * pps;
     if (x > el.scrollLeft + el.clientWidth - 40 || x < el.scrollLeft + HEAD) el.scrollLeft = Math.max(0, x - HEAD - 40);
-  }, [time, playing, pps]);
+  }, [time, playing, pps, HEAD]);
 
   const laneW = (D / 1000) * pps + 32;
   const tracks = useMemo(() => [...project.layers]
@@ -162,21 +165,21 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
   return (
     <div className="st-tl">
       <div className="st-tl-bar">
-        <button className="st-btn ghost" onClick={onSplit} disabled={!selected} title="Split at playhead (S)"><Scissors size={14} /> Split</button>
-        <button className="st-btn ghost" onClick={onDuplicate} disabled={!selected} title="Duplicate (Ctrl/⌘ D)"><Copy size={14} /> Duplicate</button>
-        <button className="st-btn ghost" onClick={onDelete} disabled={!selected} title="Delete (⌫)"><Trash2 size={14} /> Delete</button>
+        <button className="st-btn ghost" onClick={onSplit} disabled={!selected} title="Split at playhead (S)"><Scissors size={14} /> <span className="st-lbl">Split</span></button>
+        <button className="st-btn ghost" onClick={onDuplicate} disabled={!selected} title="Duplicate (Ctrl/⌘ D)"><Copy size={14} /> <span className="st-lbl">Duplicate</span></button>
+        <button className="st-btn ghost" onClick={onDelete} disabled={!selected} title="Delete (⌫)"><Trash2 size={14} /> <span className="st-lbl">Delete</span></button>
         <div className="grow" style={{ flex: 1 }} />
         <div className="st-seg" role="group" aria-label="Tracks shown">
           <button className={!showAll ? 'on' : ''} onClick={() => setShowAll(false)} aria-pressed={!showAll}>Main</button>
           <button className={showAll ? 'on' : ''} onClick={() => setShowAll(true)} aria-pressed={showAll}>All layers</button>
         </div>
-        <span style={{ fontSize: 11.5, color: 'var(--color-text-muted)' }}>{tracks.length} tracks{hidden ? ` · ${hidden} background hidden` : ''}</span>
-        <div className="st-sep" />
+        <span className="st-desk" style={{ fontSize: 11.5, color: 'var(--color-text-muted)' }}>{tracks.length} tracks{hidden ? ` · ${hidden} background hidden` : ''}</span>
+        <div className="st-sep st-desk" />
         <button className="st-btn ghost icon" onClick={() => setZoom(z => Math.max(1, z / 1.5))} title="Zoom out"><ZoomOut size={15} /></button>
-        <input type="range" className="st-range" style={{ width: 110 }} min={1} max={8} step={0.1} value={zoom}
+        <input type="range" className="st-range st-desk" style={{ width: 110 }} min={1} max={8} step={0.1} value={zoom}
           onChange={e => setZoom(Number(e.target.value))} aria-label="Timeline zoom" />
         <button className="st-btn ghost icon" onClick={() => setZoom(z => Math.min(8, z * 1.5))} title="Zoom in"><ZoomIn size={15} /></button>
-        <button className="st-btn ghost" onClick={() => setZoom(1)}>Fit</button>
+        <button className="st-btn ghost st-desk" onClick={() => setZoom(1)}>Fit</button>
       </div>
 
       <div className="st-tl-body" ref={bodyRef}>

@@ -747,3 +747,56 @@ code, pre {
 .st-seg { display: inline-flex; background: var(--soft); border-radius: 8px; padding: 2px; }
 .st-seg button { border: 0; background: transparent; font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 6px; cursor: pointer; color: var(--color-text-muted); }
 .st-seg button.on { background: #fff; color: var(--color-text-primary); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+
+/* ============================================================
+   STUDIO — phone layout: preview on top, one panel below, tab bar at the bottom
+   ============================================================ */
+.st-mtabs { display: none; }
+@media (max-width: 760px) {
+  .st { height: 100vh; height: 100dvh; grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 50px minmax(0, 1fr) min(44dvh, 380px) calc(58px + env(safe-area-inset-bottom));
+    grid-template-areas: "top" "stage" "panel" "tabs"; }
+  .st-desk, .st-lbl { display: none !important; }
+  .st-top { gap: 2px; padding: 0 6px; }
+  .st-title { flex: 1; min-width: 0; font-size: 15px; }
+  .st-top .grow { display: none; }
+  .st-btn { height: 36px; }
+  .st-btn.icon, .st-top .st-btn:not(.primary) { width: 36px; padding: 0; }
+  .st-top .st-btn.primary { padding: 0 12px; }
+
+  /* Panels share the area under the preview; the tab bar picks one. */
+  .st-left, .st-right, .st-tl { grid-area: panel; border: 0; border-top: 1px solid var(--line); min-height: 0; }
+  .st-left, .st-right { display: none; }
+  .st[data-sheet="left"] .st-left { display: flex; }
+  .st[data-sheet="design"] .st-right { display: block; }
+  .st:not([data-sheet="timeline"]) .st-tl { display: none; }
+  .st-left .st-tabs { display: none; }
+
+  .st-ctx { height: 50px; }
+  .st-ctx.muted { display: none; } /* desktop hint ("on the right…") doesn't apply here */
+  .st-thead { font-size: 12px; gap: 5px; }
+  .st-thead .st-btn { display: none; } /* show/lock live in the Layers tab on phones */
+  .st-viewport { touch-action: none; }
+  .st-transport { height: 50px; justify-content: center; gap: 10px; }
+  .st-transport > div[style] { display: none; }
+  .st-time { min-width: 0; font-size: 12px; }
+  .st-transport .st-btn.primary.icon { width: 44px !important; height: 44px; border-radius: 22px !important; }
+
+  .st-tl-bar { overflow-x: auto; height: 44px; }
+  .st-track { height: 40px; }
+  .st-clip { touch-action: none; }
+  .st-clip .hnd { width: 16px; }
+  .st-layer { height: 44px; }
+  .st-layer .ib { opacity: 1; width: 32px; height: 32px; }
+  .st-field { height: 38px; }
+  .st-field input, .st-field select, .st-field textarea { font-size: 16px; } /* 16px stops iOS zooming on focus */
+  .st-grid { grid-template-columns: repeat(5, 1fr); }
+
+  .st-mtabs { grid-area: tabs; display: flex; background: #fff; border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
+  .st-mtabs button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    border: 0; background: transparent; font: inherit; font-size: 11px; font-weight: 500; color: var(--color-text-muted); cursor: pointer; }
+  .st-mtabs button.on { color: var(--color-accent); }
+
+  .st-dialog { max-height: 88dvh; overflow-y: auto; }
+}

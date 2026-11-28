@@ -4,7 +4,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ChevronLeft, Download, Grid3x3, Hand, Layers as LayersIcon, Pause, Play, Plus, Redo2, Repeat, Save, SkipBack, SkipForward,
-  Sparkles, StepBack, StepForward, Undo2, Upload,
+  Sparkles, StepBack, StepForward, Undo2, Upload, Palette, SlidersHorizontal, GanttChart,
 } from 'lucide-react';
 import { ProjectSchema } from '@/lib/validation/project-schema';
 import type { Layer, Project, ProjectOperation } from '@/types/project';
@@ -126,6 +126,9 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
   const [guides, setGuides] = useState(false);
   const [interactive, setInteractive] = useState(false);
   const [tab, setTab] = useState<LeftTab>(initialPanel === 'ai' || initialPrompt ? 'ai' : 'layers');
+  // Phone layout: which panel fills the area under the preview (CSS shows it only on small screens).
+  const [sheet, setSheet] = useState<'timeline' | 'design' | 'left'>(initialPrompt ? 'left' : 'timeline');
+  const openLeft = (t: LeftTab) => { setTab(t); setSheet('left'); };
   const [aiVariant, setAiVariant] = useState<Project | null>(null);
   const [exporting, setExporting] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -322,22 +325,22 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
   }, [seek]);
 
   return (
-    <div className="st">
+    <div className="st" data-sheet={sheet}>
       {/* ---------- toolbar ---------- */}
       <header className="st-top">
-        <Link href="/" className="st-btn ghost" title="Home"><ChevronLeft size={16} /> Home</Link>
-        <div className="st-sep" />
+        <Link href="/" className="st-btn ghost" title="Home"><ChevronLeft size={16} /> <span className="st-lbl">Home</span></Link>
+        <div className="st-sep st-desk" />
         <input className="st-title" value={project.name} aria-label="Project name"
           onChange={e => { const name = e.target.value; edit(p => ({ ...p, name }), false); }}
           onBlur={() => edit(p => p, true)} />
         <button className="st-btn ghost icon" onClick={() => dispatch({ type: 'undo' })} disabled={!state.past.length} title="Undo (Ctrl/⌘ Z)"><Undo2 size={16} /></button>
         <button className="st-btn ghost icon" onClick={() => dispatch({ type: 'redo' })} disabled={!state.future.length} title="Redo (Ctrl/⌘ ⇧ Z)"><Redo2 size={16} /></button>
         <div className="grow" />
-        <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>{project.canvas.width}×{project.canvas.height} · {fps} fps · {(project.duration / 1000).toFixed(1)}s</span>
-        <button className="st-btn" onClick={() => importRef.current?.click()} title="Open a saved project (.json)"><Upload size={15} /> Import</button>
+        <span className="st-desk" style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>{project.canvas.width}×{project.canvas.height} · {fps} fps · {(project.duration / 1000).toFixed(1)}s</span>
+        <button className="st-btn" onClick={() => importRef.current?.click()} title="Open a saved project (.json)"><Upload size={15} /> <span className="st-lbl">Import</span></button>
         <input ref={importRef} type="file" accept="application/json,.json" hidden aria-label="Import project file"
           onChange={e => { const f = e.target.files?.[0]; if (f) importProject(f); e.target.value = ''; }} />
-        <button className="st-btn" onClick={save} title="Save (Ctrl/⌘ S)"><Save size={15} /> {saved ? 'Saved' : 'Save'}</button>
+        <button className="st-btn" onClick={save} title="Save (Ctrl/⌘ S)"><Save size={15} /> <span className="st-lbl">{saved ? 'Saved' : 'Save'}</span></button>
         <button className="st-btn primary" onClick={() => { setPlaying(false); setExporting(true); }}><Download size={15} /> Export</button>
       </header>
 
@@ -387,23 +390,23 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
         />
         <div className="st-transport">
           <button className="st-btn ghost icon" onClick={() => seek(0)} title="Go to start (Home)"><SkipBack size={15} /></button>
-          <button className="st-btn ghost icon" onClick={() => step(-1)} title="Previous frame (←)"><StepBack size={15} /></button>
+          <button className="st-btn ghost icon st-desk" onClick={() => step(-1)} title="Previous frame (←)"><StepBack size={15} /></button>
           <button className="st-btn primary icon" onClick={togglePlay} title="Play / pause (Space)" style={{ width: 36, borderRadius: 18 }}>
             {playing ? <Pause size={15} /> : <Play size={15} style={{ marginLeft: 2 }} />}
           </button>
-          <button className="st-btn ghost icon" onClick={() => step(1)} title="Next frame (→)"><StepForward size={15} /></button>
-          <button className="st-btn ghost icon" onClick={() => seek(shown.duration)} title="Go to end (End)"><SkipForward size={15} /></button>
+          <button className="st-btn ghost icon st-desk" onClick={() => step(1)} title="Next frame (→)"><StepForward size={15} /></button>
+          <button className="st-btn ghost icon st-desk" onClick={() => seek(shown.duration)} title="Go to end (End)"><SkipForward size={15} /></button>
           <span className="st-time">{timecode(time, fps)} / {timecode(shown.duration, fps)}</span>
           <button className={`st-btn ghost icon${loop ? ' on' : ''}`} onClick={() => setLoop(v => !v)} title="Loop (L)"><Repeat size={15} /></button>
-          <select className="st-select" value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Playback speed">
+          <select className="st-select st-desk" value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Playback speed">
             <option value={0.25}>0.25×</option><option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option>
           </select>
           <div style={{ flex: 1 }} />
-          <button className={`st-btn ghost${interactive ? ' on' : ''}`} onClick={() => setInteractive(v => !v)} title="Preview parallax: move the mouse over the canvas">
+          <button className={`st-btn ghost st-desk${interactive ? ' on' : ''}`} onClick={() => setInteractive(v => !v)} title="Preview parallax: move the mouse over the canvas">
             <Hand size={14} /> Interactive
           </button>
-          <button className={`st-btn ghost icon${guides ? ' on' : ''}`} onClick={() => setGuides(v => !v)} title="Safe-area guides"><Grid3x3 size={15} /></button>
-          <select className="st-select" value={String(zoom)} onChange={e => setZoom(e.target.value === 'fit' ? 'fit' : Number(e.target.value))} aria-label="Zoom">
+          <button className={`st-btn ghost icon st-desk${guides ? ' on' : ''}`} onClick={() => setGuides(v => !v)} title="Safe-area guides"><Grid3x3 size={15} /></button>
+          <select className="st-select st-desk" value={String(zoom)} onChange={e => setZoom(e.target.value === 'fit' ? 'fit' : Number(e.target.value))} aria-label="Zoom">
             <option value="fit">Fit</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="1">100%</option>
           </select>
         </div>
@@ -446,6 +449,17 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
         onDuplicate={duplicateSelected}
         onDelete={deleteSelected}
       />
+
+      {/* ---------- phone tab bar (hidden on laptops) ---------- */}
+      <nav className="st-mtabs" aria-label="Editor panels">
+        <button className={sheet === 'timeline' ? 'on' : ''} onClick={() => setSheet('timeline')}><GanttChart size={19} />Timeline</button>
+        <button className={sheet === 'design' ? 'on' : ''} onClick={() => setSheet('design')}>
+          {selected ? <SlidersHorizontal size={19} /> : <Palette size={19} />}{selected ? 'Edit' : 'Design'}
+        </button>
+        <button className={sheet === 'left' && tab === 'ai' ? 'on' : ''} onClick={() => openLeft('ai')}><Sparkles size={19} />AI</button>
+        <button className={sheet === 'left' && tab === 'layers' ? 'on' : ''} onClick={() => openLeft('layers')}><LayersIcon size={19} />Layers</button>
+        <button className={sheet === 'left' && tab === 'elements' ? 'on' : ''} onClick={() => openLeft('elements')}><Plus size={19} />Add</button>
+      </nav>
 
       {/* Export what is on screen — including an AI preview that hasn't been applied yet. */}
       {exporting && <ExportDialog project={shown} time={time} onClose={() => setExporting(false)} />}
