@@ -851,3 +851,34 @@ code, pre {
   .st-tl { height: auto !important; }
   .st-tl-resize { display: none; }
 }
+
+/* ============================================================
+   "Ripple AI" badge: water-ripple rings + shimmering label
+   ============================================================ */
+.rbadge { --rb: #0A84FF; display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px 0 8px; border-radius: 999px;
+  background: #fff; border: 1px solid rgba(0,0,0,0.08); box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  font-size: 12px; font-weight: 600; letter-spacing: -0.005em; color: var(--color-text-muted); white-space: nowrap; cursor: default;
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; user-select: none; }
+.rbadge.sm { height: 22px; font-size: 11px; padding: 0 9px 0 6px; gap: 6px; }
+.rbadge-icon { position: relative; width: 14px; height: 14px; flex-shrink: 0; display: grid; place-items: center; }
+.rbadge-icon b { width: 5px; height: 5px; border-radius: 50%; background: #AEAEB2; position: relative; z-index: 1; }
+.rbadge-icon i { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid #C7C7CC; opacity: 0; transform: scale(.35); }
+.rbadge.on .rbadge-icon b { background: var(--rb); box-shadow: 0 0 6px rgba(10,132,255,0.55); }
+.rbadge.on .rbadge-icon i { border-color: var(--rb); animation: rb-ripple 2.4s cubic-bezier(.2,.6,.35,1) infinite; }
+.rbadge.on .rbadge-icon i:nth-child(2) { animation-delay: .8s; }
+.rbadge.on .rbadge-icon i:nth-child(3) { animation-delay: 1.6s; }
+.rbadge.on .rbadge-text { background: linear-gradient(90deg, #1D1D1F 0%, #1D1D1F 35%, #0A84FF 50%, #5E5CE6 58%, #1D1D1F 72%, #1D1D1F 100%);
+  background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: rb-shine 3.6s ease-in-out infinite; }
+.rbadge.on:hover { transform: translateY(-1px); border-color: rgba(10,132,255,0.35); box-shadow: 0 4px 14px rgba(10,132,255,0.18); }
+.rbadge.on:hover .rbadge-icon i { animation-duration: 1.2s; }
+.rbadge.on:hover .rbadge-icon i:nth-child(2) { animation-delay: .4s; }
+.rbadge.on:hover .rbadge-icon i:nth-child(3) { animation-delay: .8s; }
+.rbadge:not(.on) { background: #FAFAFA; }
+@keyframes rb-ripple { 0% { transform: scale(.35); opacity: .9; } 100% { transform: scale(1.25); opacity: 0; } }
+@keyframes rb-shine { 0%, 15% { background-position: 100% 0; } 85%, 100% { background-position: 0% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .rbadge.on .rbadge-icon i, .rbadge.on .rbadge-text { animation: none; }
+  .rbadge.on .rbadge-icon i:first-child { opacity: .5; transform: scale(1); }
+  .rbadge.on .rbadge-text { color: #1D1D1F; background: none; }
+}

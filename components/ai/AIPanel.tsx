@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { RippleBadge } from '@/components/ai/RippleBadge';
 import type { Layer, Project, ProjectOperation } from '@/types/project';
 
 type Mode = 'generate' | 'edit';
@@ -139,19 +140,7 @@ export function AIPanel({ project, onOperations, onProject, initialPrompt, selec
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', padding: '0.875rem', overflowY: 'auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
         <span style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--color-text-primary)' }}>AI Designer</span>
-        <span
-          title={status ? `${status.engine} · ${status.model}` : 'Checking…'}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: 6, padding: '2px 8px', borderRadius: 999,
-            fontSize: '0.68rem', fontWeight: 500,
-            color: isAI ? '#34D399' : '#FBBF24',
-            background: isAI ? 'rgba(52,211,153,0.1)' : 'rgba(251,191,36,0.1)',
-            border: `1px solid ${isAI ? 'rgba(52,211,153,0.3)' : 'rgba(251,191,36,0.3)'}`,
-          }}
-        >
-          <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'currentColor' }} />
-          {status ? (isAI ? status.engine : 'Built-in') : '…'}
-        </span>
+        <RippleBadge online={status ? !!isAI : null} small />
       </div>
 
       {onProject && (

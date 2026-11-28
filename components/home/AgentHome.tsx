@@ -5,6 +5,7 @@ import { ArrowUp } from 'lucide-react';
 import type { LibraryTemplate } from '@/lib/templates/splash-library';
 import { AppShell, useStartPrompt } from '@/components/shell/AppShell';
 import { TemplateGrid } from '@/components/templates/TemplateGrid';
+import { RippleBadge } from '@/components/ai/RippleBadge';
 
 const PLACEHOLDERS = [
   'Create a splash screen for VoxAI, a Tamil voice-cloning studio',
@@ -18,7 +19,7 @@ type Msg = { role: 'user' | 'assistant'; text: string; suggestions?: string[] };
 export function AgentHome({ templates }: { templates: LibraryTemplate[] }) {
   const start = useStartPrompt();
   const [prompt, setPrompt] = useState('');
-  const [engine, setEngine] = useState<string | null>(null);
+  const [online, setOnline] = useState<boolean | null>(null);
   const [hint, setHint] = useState(0);
   const [chat, setChat] = useState<Msg[]>([]);
   const [busy, setBusy] = useState(false);
@@ -48,8 +49,8 @@ export function AgentHome({ templates }: { templates: LibraryTemplate[] }) {
 
   useEffect(() => {
     fetch('/api/ai/status').then(r => r.json())
-      .then(s => setEngine(s.engine === 'built-in' ? 'Built-in' : `${s.engine[0].toUpperCase()}${s.engine.slice(1)}`))
-      .catch(() => setEngine(null));
+      .then(s => setOnline(s.engine !== 'built-in'))
+      .catch(() => setOnline(false));
     const id = setInterval(() => setHint(h => (h + 1) % PLACEHOLDERS.length), 4000);
     return () => clearInterval(id);
   }, []);
@@ -93,7 +94,7 @@ export function AgentHome({ templates }: { templates: LibraryTemplate[] }) {
           <div className="ah-bar">
             <span className="ah-tip">Name · what it does · vibe</span>
             <span className="ah-right">
-              {engine && <span className="ah-pill"><span className="ah-dot" />{engine}</span>}
+              <RippleBadge online={online} />
               <button type="submit" className="ah-send" disabled={!prompt.trim() || busy} aria-label="Generate splash">
                 <ArrowUp size={16} strokeWidth={2.4} />
               </button>
@@ -120,9 +121,6 @@ const CSS = `
 .ah-bar { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
 .ah-tip { font-size: 11.5px; color: #AEAEB2; padding-left: 4px; }
 .ah-right { display: flex; align-items: center; gap: 8px; }
-.ah-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-text-secondary);
-  background: var(--color-bg-elevated); border-radius: 999px; padding: 4px 10px; }
-.ah-dot { width: 6px; height: 6px; border-radius: 50%; background: #30D158; }
 .ah-send { width: 32px; height: 32px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;
   background: var(--color-text-primary); color: #fff; transition: transform .15s, background .15s; }
 .ah-send:hover:not(:disabled) { transform: scale(1.06); background: #000; }
