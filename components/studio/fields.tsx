@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, type ReactNode } from 'react';
+import { ColorWheelPicker } from './ColorWheel';
 
 /**
  * Inspector inputs. Number fields scrub: drag the label left/right to change the
@@ -121,15 +122,11 @@ export function SelectField<T extends string>({ label, value, options, onChange 
   );
 }
 
-const toHex = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : /^#[0-9a-f]{3}$/i.test(c) ? `#${[...c.slice(1)].map(x => x + x).join('')}` : '#000000');
-
 export function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (v: string, final: boolean) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <div className="st-field">
-      <input type="color" className="st-color" value={toHex(value)}
-        onChange={e => onChange(e.target.value, false)}
-        onBlur={e => onChange(e.target.value, true)} aria-label={`${label} colour`} />
+      <ColorWheelPicker value={value} label={label} onChange={onChange} />
       <label style={{ cursor: 'default' }}>{label}</label>
       <input value={draft ?? value} onChange={e => setDraft(e.target.value)}
         onBlur={() => { if (draft !== null) { onChange(draft.trim(), true); setDraft(null); } }}

@@ -4,6 +4,7 @@ import { Bold, Copy, Lock, MousePointerClick, Trash2, Unlock } from 'lucide-reac
 import type { AnimationType, Layer, ShapeLayer, TextLayer } from '@/types/project';
 import { useState } from 'react';
 import { FONTS } from './Inspector';
+import { ColorWheelPicker } from './ColorWheel';
 
 /** Font size box: keeps what you type until Enter/blur, so partial numbers ("6" on the way to "60") aren't rejected. */
 function SizeInput({ value, onCommit }: { value: number; onCommit: (v: number) => void }) {
@@ -27,7 +28,6 @@ function SizeInput({ value, onCommit }: { value: number; onCommit: (v: number) =
 }
 
 const IN: AnimationType[] = ['none', 'pop', 'rise', 'blurIn', 'fade', 'wipe', 'stamp', 'zoomDepth', 'flip', 'drop', 'typewriter', 'slideUp', 'expand'];
-const toHex = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#000000');
 
 interface Props {
   layer: Layer | null;
@@ -65,8 +65,7 @@ export function ContextBar({ layer, onChange, onDuplicate, onDelete }: Props) {
             <SizeInput value={p.fontSize} onCommit={v => props({ fontSize: v })} />
             <button className={`st-btn ghost icon${Number(p.fontWeight) >= 700 ? ' on' : ''}`} title="Bold" aria-label="Bold"
               onClick={() => props({ fontWeight: Number(p.fontWeight) >= 700 ? 400 : 800 })}><Bold size={15} /></button>
-            <input type="color" className="st-color" aria-label="Text colour" value={toHex(p.color)}
-              onChange={e => props({ color: e.target.value.toUpperCase() }, false)} onBlur={e => props({ color: e.target.value.toUpperCase() })} />
+            <ColorWheelPicker label="Text" value={p.color} onChange={(v, final) => props({ color: v }, final)} />
           </>
         );
       })()}
@@ -76,8 +75,7 @@ export function ContextBar({ layer, onChange, onDuplicate, onDelete }: Props) {
         return (
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--color-text-muted)' }}>
             Fill
-            <input type="color" className="st-color" aria-label="Fill colour" value={toHex(p.fill)}
-              onChange={e => props({ fill: e.target.value.toUpperCase() }, false)} onBlur={e => props({ fill: e.target.value.toUpperCase() })} />
+            <ColorWheelPicker label="Fill" value={p.fill} onChange={(v, final) => props({ fill: v }, final)} />
           </label>
         );
       })()}

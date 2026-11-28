@@ -7,7 +7,7 @@ import type { Layer, Project, ProjectOperation } from '@/types/project';
 type Mode = 'generate' | 'edit';
 
 const GENERATE_EXAMPLES = [
-  'VoxAI — voice cloning studio, retro recording vibe',
+  'Food delivery app called Bitebox, warm and friendly',
   'Fitness tracker for busy moms, calm and warm',
   'Crypto trading game, neon cyberpunk',
   'Luxury hotel booking app called Aurelle',

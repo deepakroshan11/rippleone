@@ -8,7 +8,7 @@ import { TemplateGrid } from '@/components/templates/TemplateGrid';
 import { RippleBadge } from '@/components/ai/RippleBadge';
 
 const PLACEHOLDERS = [
-  'Create a splash screen for VoxAI, a Tamil voice-cloning studio',
+  'Create a splash screen for my food delivery app, Bitebox',
   'A movie ticket booking app called Showtyme, bold red',
   'Calm meditation app named Stillwater, soft teal',
   'Grocery delivery in 10 minutes, bright and friendly',

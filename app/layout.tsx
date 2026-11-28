@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { LAUNCH_SCRIPT } from '@/lib/shell/launch';
 
 export const metadata: Metadata = {
   title: 'RippleOne — Mobile App Splash Screen & Launch Motion Studio',
@@ -19,8 +20,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Decides before first paint whether the launch splash plays (first home visit per tab only). */}
+        <script dangerouslySetInnerHTML={{ __html: LAUNCH_SCRIPT }} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

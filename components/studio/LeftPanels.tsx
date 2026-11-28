@@ -8,6 +8,7 @@ import { newLayerId } from '@/lib/engine/layer-ops';
 import { glyphArt } from '@/lib/graphics/splash-art';
 import { object3dArt, extrudedIconArt, type Object3D } from '@/lib/graphics/art3d';
 import type { IconName } from '@/lib/graphics/icon-data';
+import { ColorWheelPicker } from './ColorWheel';
 
 // ---------------- Layers ----------------
 
@@ -82,7 +83,7 @@ export function ElementsPanel({ project, time, onAdd }: { project: Project; time
           {SWATCHES.map(c => (
             <button key={c} onClick={() => setColor(c)} title={c} aria-label={`Use ${c}`} className={`swatch${c === color ? ' is-on' : ''}`} style={{ background: c, width: 20, height: 20 }} />
           ))}
-          <input type="color" className="st-color" value={color} onChange={e => setColor(e.target.value.toUpperCase())} aria-label="Custom colour" />
+          <ColorWheelPicker label="Custom" value={color} onChange={v => setColor(v)} />
         </div>
       </div>
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ChevronLeft, Download, Grid3x3, Hand, Layers as LayersIcon, Pause, Play, Plus, Redo2, Repeat, Save, SkipBack, SkipForward,
@@ -20,6 +20,7 @@ import { ElementsPanel, LayersPanel } from '@/components/studio/LeftPanels';
 import { ExportDialog } from '@/components/studio/ExportDialog';
 import { DesignPanel } from '@/components/studio/DesignPanel';
 import { ContextBar } from '@/components/studio/ContextBar';
+import { DesignColoursContext } from '@/components/studio/ColorWheel';
 import { FullscreenPreview } from '@/components/templates/FullscreenPreview';
 import { buildProjectFromSpec } from '@/lib/ai/spec-builder';
 import { SplashSpecSchema, type SplashSpec } from '@/lib/ai/splash-spec';
@@ -137,6 +138,17 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
   const [saved, setSaved] = useState(false);
 
   const shown = aiVariant ?? project;
+  // Quick picks in every colour wheel: the design palette first, then colours the layers use.
+  const designColours = useMemo(() => {
+    const out: string[] = [];
+    const pal = (project.spec as { palette?: Record<string, unknown> } | undefined)?.palette;
+    if (pal) for (const v of Object.values(pal)) if (typeof v === 'string') out.push(v);
+    for (const l of project.layers) {
+      const p = l.props as unknown as Record<string, unknown>;
+      for (const k of ['color', 'fill', 'stroke']) if (typeof p[k] === 'string') out.push(p[k] as string);
+    }
+    return out;
+  }, [project.spec, project.layers]);
   const fps = project.canvas.fps || 30;
   const selected = project.layers.find(l => l.id === selectedId) ?? null;
   const edit = useCallback((fn: (p: Project) => Project, final = true) =>
@@ -328,6 +340,7 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
   }, [seek]);
 
   return (
+    <DesignColoursContext.Provider value={designColours}>
     <div className="st" data-sheet={sheet}>
       {/* ---------- toolbar ---------- */}
       <header className="st-top">
@@ -469,5 +482,6 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
       {fullPreview && <FullscreenPreview project={shown} onClose={closeFull} />}
       {exporting && <ExportDialog project={shown} time={time} onClose={() => setExporting(false)} />}
     </div>
+    </DesignColoursContext.Provider>
   );
 }
