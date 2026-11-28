@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
 import type { LibraryTemplate } from '@/lib/templates/splash-library';
 import { AppShell, useStartPrompt } from '@/components/shell/AppShell';
@@ -13,6 +13,54 @@ const PLACEHOLDERS = [
   'Calm meditation app named Stillwater, soft teal',
   'Grocery delivery in 10 minutes, bright and friendly',
 ];
+
+/**
+ * The "One" in the home title dances: its letters hop and wobble like jelly, rest,
+ * then dance again. Touching the title with the cursor or a finger calms them back
+ * to normal (smoothly, from whatever pose they were in); they start again when the
+ * cursor leaves, or a moment after the finger lifts. Off for reduced motion (CSS).
+ */
+function DancingOne() {
+  const ref = useRef<HTMLSpanElement>(null);
+  const wake = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    const title = ref.current?.closest('h1');
+    const el = ref.current;
+    if (!title || !el) return;
+    const calm = () => {
+      window.clearTimeout(wake.current);
+      if (el.classList.contains('calm')) return;
+      const letters = [...el.querySelectorAll<HTMLElement>('i')];
+      const poses = letters.map(i => getComputedStyle(i).transform);
+      el.classList.add('calm');
+      letters.forEach((i, k) => {
+        if (poses[k] && poses[k] !== 'none') i.animate([{ transform: poses[k] }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      });
+    };
+    const resume = (e: PointerEvent) => {
+      window.clearTimeout(wake.current);
+      wake.current = window.setTimeout(() => el.classList.remove('calm'), e.pointerType === 'mouse' ? 200 : 1500);
+    };
+    title.addEventListener('pointerenter', calm);
+    title.addEventListener('pointerdown', calm);
+    title.addEventListener('pointerleave', resume);
+    title.addEventListener('pointercancel', resume);
+    return () => {
+      window.clearTimeout(wake.current);
+      title.removeEventListener('pointerenter', calm);
+      title.removeEventListener('pointerdown', calm);
+      title.removeEventListener('pointerleave', resume);
+      title.removeEventListener('pointercancel', resume);
+    };
+  }, []);
+
+  return (
+    <span ref={ref} className="ah-one" aria-hidden="true">
+      <i>O</i><i>n</i><i>e</i>
+    </span>
+  );
+}
 
 type Msg = { role: 'user' | 'assistant'; text: string; suggestions?: string[] };
 
@@ -59,7 +107,7 @@ export function AgentHome({ templates }: { templates: LibraryTemplate[] }) {
     <AppShell>
       <style>{CSS}</style>
       <section className="ah-hero">
-        <h1 className="ah-title">RippleOne</h1>
+        <h1 className="ah-title" aria-label="RippleOne"><span aria-hidden="true">Ripple</span><DancingOne /></h1>
         <p className="ah-sub">The Splash Screen Agent</p>
 
         {chat.length > 0 && (
@@ -110,7 +158,24 @@ export function AgentHome({ templates }: { templates: LibraryTemplate[] }) {
 
 const CSS = `
 .ah-hero { max-width: 660px; margin: 0 auto; padding: 13vh 16px 8px; text-align: center; }
-.ah-title { font-family: var(--font-serif); font-weight: 400; font-size: 72px; line-height: 1; letter-spacing: -0.01em; }
+.ah-title { font-family: var(--font-serif); font-weight: 400; font-size: 72px; line-height: 1; letter-spacing: -0.01em; cursor: default; user-select: none; -webkit-tap-highlight-color: transparent; }
+.ah-one { display: inline-block; white-space: nowrap; }
+.ah-one i { display: inline-block; font-style: normal; transform-origin: 50% 90%; animation: ah-dance 2.6s cubic-bezier(.3,.7,.4,1) 1.2s infinite; }
+.ah-one i:nth-child(2) { animation-delay: 1.32s; }
+.ah-one i:nth-child(3) { animation-delay: 1.44s; }
+.ah-one.calm i { animation: none; }
+/* hop, squash on landing, wobble, a little twist, then rest */
+@keyframes ah-dance {
+  0%   { transform: none; }
+  6%   { transform: translateY(-26%) rotate(-9deg) scale(.94, 1.08); }
+  12%  { transform: translateY(0) scale(1.14, .84); }
+  17%  { transform: translateY(-12%) rotate(8deg) scale(.97, 1.04); }
+  22%  { transform: translateY(0) rotate(-5deg) scale(1.06, .95); }
+  27%  { transform: rotate(4deg); }
+  32%  { transform: rotate(-2deg); }
+  37%, 100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .ah-one i { animation: none; } }
 .ah-sub { margin-top: 14px; font-size: 16px; color: var(--color-text-secondary); }
 .ah-composer { margin-top: 30px; text-align: left; background: var(--color-bg-card); border: 1px solid var(--color-border); border-radius: 18px;
   box-shadow: var(--shadow-md); padding: 14px 14px 10px; transition: border-color .15s, box-shadow .15s; }
