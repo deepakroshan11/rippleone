@@ -387,7 +387,7 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
         <button className="st-btn ghost icon" onClick={() => dispatch({ type: 'redo' })} disabled={!state.future.length} title="Redo (Ctrl/⌘ ⇧ Z)"><Redo2 size={16} /></button>
         <div className="grow" />
         <span className="st-desk" style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>{project.canvas.width}×{project.canvas.height} · {fps} fps · {(project.duration / 1000).toFixed(1)}s</span>
-        <button className="st-btn" onClick={() => { setPlaying(false); setImporting(true); }} aria-label="Import Figma, Canva, SVG, PNG or a project file"><Upload size={15} /> <span className="st-lbl">Import</span>{' '}<span className="st-tag st-desk st-tag-flip"><span className="st-flip"><b>Figma</b><b data-w="Canva" aria-hidden="true" /><b data-w="Figma" aria-hidden="true" /></span></span></button>
+        <button className="st-btn" onClick={() => { setPlaying(false); setImporting(true); }} aria-label="Import Figma, Canva, SVG, PNG or a project file"><Upload size={15} /> <span className="st-lbl">Import</span>{' '}<span className="st-tag st-desk st-tag-glow">Figma</span></button>
         <button className="st-btn" onClick={save} title="Save (Ctrl/⌘ S)">{saved ? <Check size={15} /> : <Save size={15} />} <span className="st-lbl">{saved ? 'Saved' : 'Save'}</span></button>
         <button className="st-btn primary" onClick={() => { setPlaying(false); setExporting(true); }}><Download size={15} /> Export</button>
       </header>
