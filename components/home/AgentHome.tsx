@@ -67,8 +67,9 @@ function PlayfulOne() {
     // In code, "n" is the left player and "e" the right one. The e letter plays on the
     // left (standing on the R) and the n letter on the right (on the l).
     const [O, nLetter, eLetter] = letters;
-    // The tagline under the title: glides to sit under "Ripple" while "One" is away playing.
-    const sub = title.parentElement?.querySelector<HTMLElement>('.ah-sub') ?? null;
+    // While "One" is away playing, the title glides so "Ripple" sits in the middle of the page
+    // (lined up with the tagline and the prompt box), and glides back when "One" returns.
+    const sub = title;
     const n = eLetter, e = nLetter;
     const pen = document.createElement('canvas').getContext('2d');
     let anims: Animation[] = [];
@@ -203,7 +204,7 @@ function PlayfulOne() {
       ballTimer = window.setTimeout(() => O.classList.add('is-ball'), ENTER_MS * 0.6);
       if (sub) {
         const r = ripple.getBoundingClientRect(), one = word.querySelector('.ah-one')!.getBoundingClientRect();
-        const dx = (r.left + r.right) / 2 - (r.left + one.right) / 2;
+        const dx = (r.left + one.right) / 2 - (r.left + r.right) / 2;
         anims.push(sub.animate([
           { offset: 0, transform: 'translateX(0px)' },
           { offset: 0.08, transform: 'translateX(0px)', easing: 'cubic-bezier(.45,0,.2,1)' },
