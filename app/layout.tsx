@@ -31,7 +31,9 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Decides before first paint whether the launch splash plays (first home visit per tab only). */}
+        {/* Decides before first paint whether the launch splash plays. It must stay a plain inline script:
+            next/script (beforeInteractive) runs it after the first frame, which lets the splash flash on other pages.
+            React logs a dev-only notice about this tag on the 404 page; the script has already run from the server HTML. */}
         <script dangerouslySetInnerHTML={{ __html: LAUNCH_SCRIPT }} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />

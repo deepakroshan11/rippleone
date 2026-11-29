@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useDialogFocus } from '@/lib/shell/use-dialog-focus';
 import { FileUp, Info, Link2, X } from 'lucide-react';
 import type { Background, Layer, Project } from '@/types/project';
 import { fileToPlan, inlineImages } from '@/lib/import/file-import';
@@ -24,6 +25,7 @@ export function ImportDialog({ project, onClose, onProjectFile, onLayers }: Prop
   const [mode, setMode] = useState<ImportMode>('replace');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const dialogRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState(false);
   const [url, setUrl] = useState('');
   const [token, setToken] = useState(readToken);
@@ -60,9 +62,11 @@ export function ImportDialog({ project, onClose, onProjectFile, onLayers }: Prop
     finally { setBusy(''); }
   }
 
+  useDialogFocus(dialogRef, onClose, !busy);
+
   return (
     <div className="st-dim" onPointerDown={e => { if (e.target === e.currentTarget && !busy) onClose(); }}>
-      <div className="st-dialog im" role="dialog" aria-label="Import">
+      <div ref={dialogRef} className="st-dialog im" role="dialog" aria-modal="true" aria-label="Import" tabIndex={-1}>
         <header>Import a design
           <button className="st-btn ghost icon" onClick={onClose} disabled={!!busy} aria-label="Close"><X size={16} /></button>
         </header>
@@ -96,6 +100,7 @@ export function ImportDialog({ project, onClose, onProjectFile, onLayers }: Prop
                 <input type="password" value={token} onChange={e => setToken(e.target.value)} placeholder="figd_…" autoComplete="off" disabled={!!busy} />
               </label>
               <label className="im-check"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> Remember the token on this device</label>
+              {remember && <p className="im-warn">Saved in this browser until you untick this. Don&apos;t remember it on a shared computer.</p>}
               <div className="im-help"><Info size={14} />
                 <span>In Figma, right-click a frame → <b>Copy link to selection</b>. Make a token in Figma → Settings → Security → <b>Personal access tokens</b> (read-only file access is enough). The token is used for this import only and is not saved on our servers.</span>
               </div>
@@ -107,7 +112,7 @@ export function ImportDialog({ project, onClose, onProjectFile, onLayers }: Prop
             <label><input type="radio" name="im-mode" checked={mode === 'add'} onChange={() => setMode('add')} /> Add as new layers</label>
           </div>
 
-          {busy && <div className="im-status">{busy}</div>}
+          {busy && <div className="im-status" role="status">{busy}</div>}
           {error && <div className="im-error" role="alert">{error}</div>}
 
           <div className="im-foot">

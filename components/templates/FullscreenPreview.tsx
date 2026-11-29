@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useDialogFocus } from '@/lib/shell/use-dialog-focus';
 import { RotateCcw, X } from 'lucide-react';
 import type { Project } from '@/types/project';
 import { TemplateMotionPlayer } from '@/components/templates/TemplateMotionPlayer';
@@ -20,20 +21,18 @@ export function FullscreenPreview({ project, onClose, action }: Props) {
   // Keep the latest onClose without re-running the full-screen effect when the parent re-renders.
   const closeRef = useRef(onClose);
   useEffect(() => { closeRef.current = onClose; }, [onClose]);
+  useDialogFocus(ref, () => closeRef.current());
 
   useEffect(() => {
     const el = ref.current;
     // Real full screen where the browser allows it (Android/desktop); iPhone just gets the overlay.
     el?.requestFullscreen?.().catch(() => { /* not allowed: the overlay still covers the page */ });
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
     // Leaving browser full screen (back gesture, F11, Esc) closes the preview too.
     const onFs = () => { if (!document.fullscreenElement) closeRef.current(); };
-    window.addEventListener('keydown', onKey);
     document.addEventListener('fullscreenchange', onFs);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
-      window.removeEventListener('keydown', onKey);
       document.removeEventListener('fullscreenchange', onFs);
       document.body.style.overflow = prevOverflow;
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});

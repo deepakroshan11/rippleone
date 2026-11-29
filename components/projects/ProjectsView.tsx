@@ -1,9 +1,10 @@
 'use client';
 
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { FolderOpen, LayoutGrid, Plus } from 'lucide-react';
+import { Download, FolderOpen, LayoutGrid, Plus, Upload } from 'lucide-react';
+import { parseBackup, makeBackup } from '@/lib/projects/backup';
 import type { Project } from '@/types/project';
 import { TemplateMotionPlayer } from '@/components/templates/TemplateMotionPlayer';
 
@@ -48,6 +49,30 @@ export function ProjectsView() {
     }
   }, [raw]);
 
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [note, setNote] = useState('');
+
+  function backup() {
+    const blob = new Blob([makeBackup(projects)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `rippleone-projects-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setNote(`Downloaded a backup of ${projects.length} project${projects.length === 1 ? '' : 's'}.`);
+  }
+
+  async function restore(file: File) {
+    try {
+      const restored = parseBackup(await file.text());
+      for (const p of restored) localStorage.setItem(`project-${p.id}`, JSON.stringify(p));
+      window.dispatchEvent(new StorageEvent('storage'));
+      setNote(`Restored ${restored.length} project${restored.length === 1 ? '' : 's'}.`);
+    } catch (e) {
+      setNote(e instanceof DOMException ? 'This browser is out of storage space. Delete some projects and try again.' : `Couldn't restore: ${(e as Error).message}`);
+    }
+  }
+
   return (
     <>
       <header className="page-head">
@@ -55,8 +80,14 @@ export function ProjectsView() {
           <h1 className="page-title">Projects</h1>
           <p className="page-sub">Splash screens you saved in this browser. They are not synced to an account, so export a project file to keep a copy or move it to another device.</p>
         </div>
-        <Link href="/" className="btn btn-primary btn-sm"><Plus size={15} /> New splash</Link>
+        <div className="pj-actions">
+          {projects.length > 0 && <button type="button" className="btn btn-sm" onClick={backup}><Download size={15} /> Back up all</button>}
+          <button type="button" className="btn btn-sm" onClick={() => fileRef.current?.click()}><Upload size={15} /> Restore</button>
+          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) restore(f); }} />
+          <Link href="/" className="btn btn-primary btn-sm"><Plus size={15} /> New splash</Link>
+        </div>
       </header>
+      {note && <p className="pj-note" role="status">{note}</p>}
       <div className="tgrid-wrap">
         {projects.length === 0 ? (
           <div className="pj-empty">

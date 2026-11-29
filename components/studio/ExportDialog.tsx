@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
+import { useDialogFocus } from '@/lib/shell/use-dialog-focus';
 import { Code2, FileArchive, FileJson, Film, Globe, Image as ImageIcon, Smartphone, Sparkles, Tablet, X } from 'lucide-react';
 import type { Project } from '@/types/project';
 import { pickVideoFormat, recordVideo, renderPoster } from '@/lib/engine/canvas-render';
@@ -31,6 +32,8 @@ export function ExportDialog({ project, time, onClose }: { project: Project; tim
   const [error, setError] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const name = slug(project.name);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, onClose, !busy);
 
   const run = async () => {
     setBusy(true); setError(null); setProgress(0);
@@ -134,7 +137,7 @@ Animated splash screen exported from RippleOne (${project.canvas.width}×${proje
 
   return (
     <div className="st-dim" onPointerDown={e => { if (e.target === e.currentTarget && !busy) onClose(); }}>
-      <div className="st-dialog" role="dialog" aria-label="Export">
+      <div ref={dialogRef} className="st-dialog" role="dialog" aria-modal="true" aria-label="Export" tabIndex={-1}>
         <header>
           Export
           <button className="st-btn ghost icon" onClick={() => { abort.current?.abort(); onClose(); }} aria-label="Close"><X size={16} /></button>
@@ -166,17 +169,17 @@ Animated splash screen exported from RippleOne (${project.canvas.width}×${proje
           {busy && (kind === 'lottie' || kind === 'flutter' || kind === 'native') && (
             <>
               <div className="st-progress"><div style={{ width: `${Math.round(progress * 100)}%` }} /></div>
-              <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>Building… {Math.round(progress * 100)}%</div>
+              <div role="status" style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>Building… {Math.round(progress * 100)}%</div>
             </>
           )}
           {busy && kind === 'bundle' && <div style={{ fontSize: 12, color: 'var(--color-text-muted)', margin: '8px 0' }}>Packing code bundle…</div>}
           {busy && kind === 'video' && (
             <>
               <div className="st-progress"><div style={{ width: `${Math.round(progress * 100)}%` }} /></div>
-              <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>Rendering… {Math.round(progress * 100)}% (keep this tab open)</div>
+              <div role="status" style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>Rendering… {Math.round(progress * 100)}% (keep this tab open)</div>
             </>
           )}
-          {error && <div style={{ color: '#FF3B30', fontSize: 12.5, margin: '6px 0' }}>{error}</div>}
+          {error && <div role="alert" style={{ color: '#C4271D', fontSize: 12.5, margin: '6px 0' }}>{error}</div>}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
             {busy && kind === 'video'

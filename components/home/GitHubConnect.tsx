@@ -53,7 +53,7 @@ export function GitHubConnect({ onMakeSplash, onAsk }: Props) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>('token');
   const [token, setToken] = useState('');
-  const [remember, setRemember] = useState(true);
+  const [remember, setRemember] = useState(false);
   const [repos, setRepos] = useState<RepoListItem[]>([]);
   const [filter, setFilter] = useState('');
   const [draft, setDraft] = useState<RepoSummary | null>(null);
@@ -77,7 +77,7 @@ export function GitHubConnect({ onMakeSplash, onAsk }: Props) {
     if (open) { setOpen(false); return; }
     setError('');
     const saved = savedToken();
-    if (saved && !token) setToken(saved);
+    if (saved && !token) { setToken(saved); setRemember(true); }
     setStep(conn ? 'home' : 'token');
     const r = wrap.current?.getBoundingClientRect();
     const above = (r?.top ?? 600) - 20, below = window.innerHeight - (r?.bottom ?? 0) - 20;
@@ -158,6 +158,7 @@ export function GitHubConnect({ onMakeSplash, onAsk }: Props) {
                     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (!busy && token.trim().length >= 10) findRepos(); } }} />
                 </label>
                 <label className="gh-check"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> Remember on this device</label>
+                {remember && <p className="gh-warn">Saved in this browser until you untick this. Don&apos;t remember it on a shared computer.</p>}
                 <p className="gh-help"><Lock size={13} /><span>Make one in GitHub → Settings → Developer settings → <b>Fine-grained tokens</b>, with <b>Contents: Read-only</b> for your app&apos;s repo. It is only used to read the repo and is never saved on our servers.</span></p>
                 {error && <div className="gh-error" role="alert">{error}</div>}
                 <button type="button" className="gh-act primary" onClick={findRepos} disabled={busy || token.trim().length < 10}>{busy ? 'Checking…' : 'Find my repos'}</button>

@@ -51,3 +51,16 @@ describe('filterTemplates', () => {
     expect(filterTemplates(list, null, 'zzz')).toEqual([]);
   });
 });
+
+describe('gallery search on the real library', () => {
+  const slugs = (q: string) => filterTemplates(SPLASH_LIBRARY, null, q).map(t => t.slug);
+
+  it('finds a template by the brand name its card shows (Nocturne → after-hours)', () => {
+    expect(slugs('Nocturne')).toContain('after-hours');
+  });
+
+  it('finds a template by its tagline and by its description', () => {
+    expect(slugs('going out, sorted')).toContain('after-hours');
+    expect(slugs('lime accent rule')).toContain('after-hours');
+  });
+});

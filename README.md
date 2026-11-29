@@ -57,7 +57,8 @@ Without any key, the built-in designer still generates and edits splashes.
 | `npm run dev` | Development server |
 | `npm run build` | Production build |
 | `npm run lint` | ESLint (should pass with no errors) |
-| `npm test` | Vitest: template validity, gallery search, save/restore round trip, AI operations, Figma/GitHub input parsing, export API |
+| `npm test` | Vitest: template validity, gallery search, save/restore and backup files, AI operations, Figma/GitHub input parsing, export API |
+| `npm run test:e2e` | Playwright browser tests. **Chrome desktop + phone:** search, template → editor → save → restore, real downloads (project, React, PNG, video), the generate flow with mocked AI, the 404 page, an axe accessibility audit of every main page (WCAG 2.1 AA, no serious issues), keyboard checks (visible focus, dialogs trap focus and close on Esc) and touch/phone layout. **Firefox + WebKit (Safari's engine):** the core flows and downloads. Run `npx playwright install firefox webkit` once. Reuses a dev server on :3000 if one is running. |
 | `npx tsc --noEmit -p .` | Type check |
 
 ## Project structure

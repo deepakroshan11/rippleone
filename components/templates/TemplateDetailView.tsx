@@ -131,7 +131,7 @@ export function TemplateDetailView({ template }: { template: TemplateDefinition 
                 {project.layers.map(layer => {
                   const left = Math.max(0, Math.min(100, layer.timeline.start / project.duration * 100));
                   const width = Math.max(6, Math.min(100 - left, layer.timeline.duration / project.duration * 100));
-                  const c = TYPE_COLOR[layer.type] ?? '#8F8578';
+                  const c = TYPE_COLOR[layer.type] ?? '#6F655A';
                   return (
                     <div key={layer.id} className="td-track">
                       <span className="td-tname" title={layer.name}>{layer.name}</span>

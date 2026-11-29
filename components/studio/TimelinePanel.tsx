@@ -8,7 +8,8 @@ import type { Layer, Project } from '@/types/project';
 
 const HEAD_WIDE = 196;
 const HEAD_PHONE = 104;
-export const TYPE_COLOR: Record<string, string> = { text: '#5E5CE6', image: '#0A84FF', shape: '#FF9F0A', particle: '#BF5AF2' };
+// Deep enough for the white clip labels to stay readable (4.5:1+).
+export const TYPE_COLOR: Record<string, string> = { text: '#5E5CE6', image: '#0062C4', shape: '#B25800', particle: '#9A3FCC' };
 export const TYPE_ICON = { text: Type, image: ImageIcon, shape: Shapes, particle: Sparkles } as const;
 
 interface Props {
@@ -236,7 +237,7 @@ export function TimelinePanel({ project, time, selectedId, onSelect, onSeek, onC
         <button className="st-btn ghost st-desk" onClick={() => setZoom(1)}>Fit</button>
       </div>
 
-      <div className="st-tl-body" ref={bodyRef} style={{ ['--row-h' as string]: `${rowH}px` }}>
+      <div className="st-tl-body" ref={bodyRef} tabIndex={0} role="region" aria-label="Timeline tracks" style={{ ['--row-h' as string]: `${rowH}px` }}>
         <div style={{ width: HEAD + laneW, position: 'relative', minHeight: '100%' }}>
           <div className="st-ruler">
             <div className="corner" style={{ width: HEAD }} />

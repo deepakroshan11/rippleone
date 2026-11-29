@@ -1,11 +1,18 @@
 import type { LibraryTemplate } from '@/lib/templates/splash-library';
 
-/** Gallery search: an optional category, then a case-insensitive match on name, category or tags. */
-export function filterTemplates<T extends Pick<LibraryTemplate, 'name' | 'category' | 'tags'>>(
-  templates: readonly T[], category: string | null | undefined, query: string,
-): T[] {
+type Searchable = Pick<LibraryTemplate, 'name' | 'category' | 'tags'> & {
+  description?: string;
+  spec?: { appName?: string; tagline?: string };
+};
+
+/** All the text a gallery card shows, lower-cased, so search matches what people can see. */
+export function searchText(t: Searchable): string {
+  return [t.name, t.category, ...t.tags, t.spec?.appName, t.spec?.tagline, t.description]
+    .filter(Boolean).join(' ').toLowerCase();
+}
+
+/** Gallery search: an optional category, then a case-insensitive match on anything the card shows. */
+export function filterTemplates<T extends Searchable>(templates: readonly T[], category: string | null | undefined, query: string): T[] {
   const q = query.trim().toLowerCase();
-  return templates.filter(t =>
-    (!category || t.category === category) &&
-    (!q || t.name.toLowerCase().includes(q) || t.category.toLowerCase().includes(q) || t.tags.some(tag => tag.includes(q))));
+  return templates.filter(t => (!category || t.category === category) && (!q || searchText(t).includes(q)));
 }
