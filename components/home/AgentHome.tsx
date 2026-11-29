@@ -15,8 +15,8 @@ const PLACEHOLDERS = [
 ];
 
 /**
- * The "One" in the home title plays ball on top of "Ripple": the n stands on the R,
- * the e stands on the l, a thin net rises between them, and the O shrinks into a
+ * The "One" in the home title plays ball on top of "Ripple": the e stands on the R,
+ * the n stands on the l, a thin net rises between them, and the O shrinks into a
  * small ball that they rally over the net (each player leans, steps or hops a little
  * to reach it). Touching the word sends everyone home and the ball grows back into
  * the O; when the cursor leaves (or a moment after the finger lifts) they go back up
@@ -63,7 +63,10 @@ function PlayfulOne() {
     const letters = word ? [...word.querySelectorAll<HTMLElement>('.ah-one i')] : [];
     if (!word || !title || !ripple || !probe || !net || !zone || letters.length !== 3) return;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const [O, n, e] = letters;
+    // In code, "n" is the left player and "e" the right one. The e letter plays on the
+    // left (standing on the R) and the n letter on the right (on the l).
+    const [O, nLetter, eLetter] = letters;
+    const n = eLetter, e = nLetter;
     const pen = document.createElement('canvas').getContext('2d');
     let anims: Animation[] = [];
     let state: 'idle' | 'play' | 'home' = 'idle';
@@ -92,7 +95,7 @@ function PlayfulOne() {
       };
       const baseY = probe.getBoundingClientRect().top;
       const [bO, bN, bE] = [O, n, e].map(box);
-      const iO = ink('O'), iN = ink('n'), iE = ink('e');
+      const iO = ink('O'), iN = ink('e'), iE = ink('n');
       // The players stand on the R and on the l of "Ripple" (a hair above, so the
       // letters don't merge); they pivot on their feet.
       const lift = 0.035 * fs;

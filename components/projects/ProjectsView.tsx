@@ -3,7 +3,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus } from 'lucide-react';
+import { FolderOpen, LayoutGrid, Plus } from 'lucide-react';
 import type { Project } from '@/types/project';
 import { TemplateMotionPlayer } from '@/components/templates/TemplateMotionPlayer';
 
@@ -59,8 +59,14 @@ export function ProjectsView() {
       </header>
       <div className="tgrid-wrap">
         {projects.length === 0 ? (
-          <div className="empty-state">
-            No saved projects yet. Describe your app on the home page, then press <b>Save</b> in the editor.
+          <div className="pj-empty">
+            <span className="pj-empty-icon"><FolderOpen size={26} strokeWidth={1.8} /></span>
+            <h2>No projects yet</h2>
+            <p>Describe your app or pick a template, then press <b>Save</b> in the editor. Your splash screens will show up here.</p>
+            <div className="pj-empty-actions">
+              <Link href="/" className="td-btn primary"><Plus size={15} /> New splash</Link>
+              <Link href="/templates" className="td-btn ghost"><LayoutGrid size={15} /> Browse templates</Link>
+            </div>
           </div>
         ) : (
           <div className="tgrid" style={{ marginTop: 18 }}>
