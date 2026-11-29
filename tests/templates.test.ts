@@ -3,6 +3,8 @@ import { SPLASH_LIBRARY } from '@/lib/templates/splash-library';
 import { templateProject } from '@/lib/templates/template-project';
 import { filterTemplates } from '@/lib/templates/filter';
 import { ProjectSchema } from '@/lib/validation/project-schema';
+import { SplashSpecSchema } from '@/lib/ai/splash-spec';
+import { CATEGORY_CHIPS } from '@/components/templates/TemplateGrid';
 
 describe('template library', () => {
   it('has unique slugs', () => {
@@ -15,6 +17,19 @@ describe('template library', () => {
       const result = ProjectSchema.safeParse(templateProject(t));
       expect(result.success, `${t.slug}: ${result.success ? '' : JSON.stringify(result.error.issues[0])}`).toBe(true);
     }
+  });
+
+  // The schema quietly swaps unknown values for defaults (.catch), so a typo in a
+  // layout, icon or colour would otherwise ship as a different design without any error.
+  it('uses only values the spec schema accepts, so parsing changes nothing', () => {
+    for (const t of SPLASH_LIBRARY) {
+      expect(SplashSpecSchema.parse(t.spec), t.slug).toEqual(t.spec);
+    }
+  });
+
+  it('puts every template in a category the gallery has a filter chip for', () => {
+    const chips = new Set(CATEGORY_CHIPS.map(c => c.category));
+    for (const t of SPLASH_LIBRARY) expect(chips.has(t.category), `${t.slug}: ${t.category}`).toBe(true);
   });
 
   it('survives a save and restore (JSON round trip) unchanged', () => {
@@ -62,5 +77,11 @@ describe('gallery search on the real library', () => {
   it('finds a template by its tagline and by its description', () => {
     expect(slugs('going out, sorted')).toContain('after-hours');
     expect(slugs('lime accent rule')).toContain('after-hours');
+  });
+
+  it('matches hyphenated tags when people type them with a space', () => {
+    expect(slugs('bubble tea')).toContain('bobaloo-liquid');
+    expect(slugs('bubble-tea')).toContain('bobaloo-liquid');
+    expect(slugs('smart home')).toContain('hearthly-orbit3d');
   });
 });

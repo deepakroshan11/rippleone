@@ -53,16 +53,20 @@ function readable(preferred: string, bg: string, min = 4.5): string {
 }
 
 // ---------- typography ----------
-const FONTS: Record<SplashSpec['typography'], { family: string; weight: number; spacing: number; upper: boolean }> = {
-  geometric: { family: 'Outfit, sans-serif', weight: 800, spacing: 0.06, upper: false },
-  clean:     { family: 'Inter, sans-serif', weight: 700, spacing: 0.02, upper: false },
-  serif:     { family: 'Georgia, "Times New Roman", serif', weight: 600, spacing: 0.12, upper: true },
-  mono:      { family: '"JetBrains Mono", monospace', weight: 500, spacing: 0.14, upper: true },
-  display:   { family: 'Syne, sans-serif', weight: 800, spacing: 0.01, upper: false },
-  grotesk:   { family: '"Space Grotesk", sans-serif', weight: 700, spacing: -0.01, upper: false },
-  elegant:   { family: '"Playfair Display", Georgia, serif', weight: 700, spacing: 0.01, upper: false },
-  rounded:   { family: 'Nunito, sans-serif', weight: 900, spacing: 0.01, upper: false },
-  condensed: { family: '"Bebas Neue", Impact, sans-serif', weight: 400, spacing: 0.06, upper: true },
+/**
+ * `em` is the average glyph width (in em) used to fit titles on screen. 0.62 suits most faces;
+ * Syne 800 (~0.95 measured) and upper-case Georgia (~0.74) run much wider and overflowed with it.
+ */
+const FONTS: Record<SplashSpec['typography'], { family: string; weight: number; spacing: number; upper: boolean; em: number }> = {
+  geometric: { family: 'Outfit, sans-serif', weight: 800, spacing: 0.06, upper: false, em: 0.62 },
+  clean:     { family: 'Inter, sans-serif', weight: 700, spacing: 0.02, upper: false, em: 0.62 },
+  serif:     { family: 'Georgia, "Times New Roman", serif', weight: 600, spacing: 0.12, upper: true, em: 0.76 },
+  mono:      { family: '"JetBrains Mono", monospace', weight: 500, spacing: 0.14, upper: true, em: 0.62 },
+  display:   { family: 'Syne, sans-serif', weight: 800, spacing: 0.01, upper: false, em: 1 },
+  grotesk:   { family: '"Space Grotesk", sans-serif', weight: 700, spacing: -0.01, upper: false, em: 0.62 },
+  elegant:   { family: '"Playfair Display", Georgia, serif', weight: 700, spacing: 0.01, upper: false, em: 0.62 },
+  rounded:   { family: 'Nunito, sans-serif', weight: 900, spacing: 0.01, upper: false, em: 0.62 },
+  condensed: { family: '"Bebas Neue", Impact, sans-serif', weight: 400, spacing: 0.06, upper: true, em: 0.62 },
 };
 
 // ---------- motion ----------
@@ -212,8 +216,8 @@ export function buildProjectFromSpec(spec: SplashSpec, prompt = ''): Project {
 
   const name = font.upper ? spec.appName.toUpperCase() : spec.appName;
   const letters = (spec.monogram || spec.appName.replace(/[^A-Za-z0-9]/g, '').slice(0, 1) || 'A').toUpperCase();
-  // Glyph width ~0.62em plus tracking; keeps long or widely-spaced names inside the screen.
-  const fit = (cap: number, width = 960) => Math.round(Math.max(44, Math.min(cap, width / (name.length * (0.62 + font.spacing)))));
+  // Glyph width (font.em) plus tracking; keeps long or widely-spaced names inside the screen.
+  const fit = (cap: number, width = 960) => Math.round(Math.max(44, Math.min(cap, width / (name.length * (font.em + font.spacing)))));
 
   // Defaults; layouts below override what they need.
   let titleSize = fit(layout === 'wordmark' ? 150 : layout === 'pop' ? 170 : layout === 'echo' ? 132 : 104);
@@ -366,7 +370,7 @@ export function buildProjectFromSpec(spec: SplashSpec, prompt = ''): Project {
           { variant: 'circle', fill: palette.accent });
       }
       titleY = cardY + 20;
-      titleSize = Math.round(Math.max(52, Math.min(96, 640 / (name.length * 0.62))));
+      titleSize = Math.round(Math.max(52, Math.min(96, 640 / (name.length * font.em))));
       titleColor = readable(palette.text, cardFill);
       taglineY = cardY + ch / 2 + 110;
       t += motion.stagger + 300;
@@ -723,9 +727,9 @@ export function buildProjectFromSpec(spec: SplashSpec, prompt = ''): Project {
       const words = spec.appName.trim().split(/\s+/);
       const head = words.length > 1 ? words.slice(0, -1).join(' ') : spec.appName;
       const boxed = words.length > 1 ? words[words.length - 1] : (spec.tagline || 'now').toUpperCase();
-      const S = Math.round(Math.min(150, 880 / (Math.max(head.length, boxed.length) * 0.6)));
+      const S = Math.round(Math.min(150, 880 / (Math.max(head.length, boxed.length) * (font.em - 0.02))));
       const bS = words.length > 1 ? S : Math.round(S * 0.42);
-      const boxW = Math.min(980, boxed.length * bS * 0.62 + bS * 0.9), boxH = Math.round(bS * 1.32);
+      const boxW = Math.min(980, boxed.length * bS * font.em + bS * 0.9), boxH = Math.round(bS * 1.32);
       const y1 = 860, y2 = y1 + S * 0.62 + boxH * 0.6;
       const ink = displayColor, boxFill = displayColor, boxInk = readable(palette.background, displayColor, 3);
       shape('stub', 'Ticket Stub', 170, 430, 150, 84, t + 600, 'drop', { variant: 'rect', fill: palette.accent, borderRadius: 14 }, 0.9, 800);
@@ -1281,9 +1285,9 @@ export function buildProjectFromSpec(spec: SplashSpec, prompt = ''): Project {
         shape('mark', 'Corner Mark', left + 45, 250, 90, 90, t, 'pop', { variant: 'circle', fill: palette.primary }, undefined, 500);
       }
       shape('rule', 'Margin Rule', left, 1100, 6, 260, t + 300, 'grow', { variant: 'rect', fill: palette.accent }, undefined, 700);
-      const size = Math.round(Math.min(150, 840 / (name.length * (0.6 + font.spacing))));
+      const size = Math.round(Math.min(150, 840 / (name.length * (font.em - 0.02 + font.spacing))));
       text('title', 'Brand Name', 1560, t + 450, 'rise', { content: name, fontSize: size, letterSpacing: font.spacing, color: displayColor }, undefined, 800);
-      layers[layers.length - 1].position.x = left + (name.length * size * (0.58 + font.spacing)) / 2;
+      layers[layers.length - 1].position.x = left + (name.length * size * (font.em - 0.04 + font.spacing)) / 2;
       if (spec.tagline) {
         const tg = spec.tagline;
         text('tagline', 'Tagline', 1560 + size * 0.75, t + 750, 'blurIn', { content: tg, fontFamily: 'Inter, sans-serif', fontSize: 30, fontWeight: 400, color: alpha(textColor, 0.7) }, 0.85, 700);

@@ -7,7 +7,9 @@ type Searchable = Pick<LibraryTemplate, 'name' | 'category' | 'tags'> & {
 
 /** All the text a gallery card shows, lower-cased, so search matches what people can see. */
 export function searchText(t: Searchable): string {
-  return [t.name, t.category, ...t.tags, t.spec?.appName, t.spec?.tagline, t.description]
+  // Tags are single tokens like "bubble-tea"; also index them with spaces so "bubble tea" matches.
+  const spaced = t.tags.filter(tag => tag.includes('-')).map(tag => tag.replace(/-/g, ' '));
+  return [t.name, t.category, ...t.tags, ...spaced, t.spec?.appName, t.spec?.tagline, t.description]
     .filter(Boolean).join(' ').toLowerCase();
 }
 
