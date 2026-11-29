@@ -1,5 +1,6 @@
 import type { Project, Layer, TextLayer, ImageLayer, ShapeLayer, ParticleLayer } from '@/types/project';
 import { animationRuntimeSource } from '@/lib/engine/animate';
+import { cssUrl, cssValue, isSafeAssetUrl, scriptJSON } from '@/lib/validation/safe-values';
 
 /**
  * Generates a standalone HTML page that plays a Project exactly like the editor:
@@ -11,8 +12,8 @@ export function generateHTML(project: Project): string {
 
   const layerCSS = layers.map(layer => `
     #${cssId(layer.id)} {
-      left: ${layer.position.x}px; top: ${layer.position.y}px; z-index: ${layer.zIndex ?? 0};
-      ${layer.size ? `width: ${layer.size.width}px; height: ${layer.size.height}px;` : ''}
+      left: ${Number(layer.position.x)}px; top: ${Number(layer.position.y)}px; z-index: ${Number(layer.zIndex ?? 0)};
+      ${layer.size ? `width: ${Number(layer.size.width)}px; height: ${Number(layer.size.height)}px;` : ''}
       ${getTypeStyles(layer)}
     }`).join('\n');
 
@@ -51,12 +52,12 @@ ${layers.filter(l => l.visible !== false).map(renderLayerHTML).join('\n')}
   </main>
   <script>
 ${animationRuntimeSource()}
-const LAYERS = ${JSON.stringify(runtimeLayers)};
+const LAYERS = ${scriptJSON(runtimeLayers)};
 const DURATION = ${duration};
 const stage = document.getElementById('stage');
 const els = LAYERS.map(l => document.getElementById(l.id));
 const cam = document.getElementById('cam');
-const SCENE = ${JSON.stringify({ duration: project.duration, canvas: project.canvas, camera: project.camera })};
+const SCENE = ${scriptJSON({ duration: project.duration, canvas: project.canvas, camera: project.camera })};
 
 // Fit the 1080-wide canvas to the window.
 function fit() {
@@ -114,35 +115,35 @@ stage.addEventListener('click', () => { t0 = null; }); // tap to replay
 
 function getBackgroundCSS(project: Project): string {
   const bg = project.background;
-  if (bg.type === 'solid') return `background: ${bg.color};`;
+  if (bg.type === 'solid') return `background: ${cssValue(bg.color, '#000')};`;
   if (bg.type === 'gradient') {
-    const stops = bg.stops.map(s => `${s.color} ${s.position}%`).join(', ');
+    const stops = bg.stops.map(s => `${cssValue(s.color, '#000')} ${Number(s.position)}%`).join(', ');
     if (bg.direction === 'radial') return `background: radial-gradient(circle, ${stops});`;
     const dir = bg.direction === 'to-bottom' ? 'to bottom' : bg.direction === 'to-right' ? 'to right' : 'to top right';
     return `background: linear-gradient(${dir}, ${stops});`;
   }
-  if (bg.type === 'image') return `background: url("${bg.src}") center / ${bg.objectFit === 'contain' ? 'contain' : 'cover'} no-repeat;`;
+  if (bg.type === 'image') return `background: ${cssUrl(bg.src)} center / ${bg.objectFit === 'contain' ? 'contain' : 'cover'} no-repeat;`;
   return 'background: #000;';
 }
 
 function getTypeStyles(layer: Layer): string {
   if (layer.type === 'text') {
     const p = (layer as TextLayer).props;
-    return `font-family: ${p.fontFamily}; font-size: ${p.fontSize}px; font-weight: ${p.fontWeight}; color: ${p.color};
-      text-align: ${p.align}; white-space: nowrap;
-      ${p.letterSpacing ? `letter-spacing: ${p.letterSpacing}em;` : ''}
-      ${p.lineHeight ? `line-height: ${p.lineHeight};` : ''}
-      ${p.textShadow ? `text-shadow: ${p.textShadow};` : ''}`;
+    return `font-family: ${cssValue(p.fontFamily, 'sans-serif')}; font-size: ${Number(p.fontSize)}px; font-weight: ${cssValue(p.fontWeight, '400')}; color: ${cssValue(p.color, '#000')};
+      text-align: ${cssValue(p.align, 'center')}; white-space: nowrap;
+      ${p.letterSpacing ? `letter-spacing: ${cssValue(p.letterSpacing, '0')}em;` : ''}
+      ${p.lineHeight ? `line-height: ${cssValue(p.lineHeight, 'normal')};` : ''}
+      ${p.textShadow ? `text-shadow: ${cssValue(p.textShadow, 'none')};` : ''}`;
   }
   if (layer.type === 'shape') {
     const p = (layer as ShapeLayer).props;
-    const radius = p.variant === 'circle' ? 'border-radius: 50%;' : p.borderRadius ? `border-radius: ${p.borderRadius}px;` : '';
-    return `background: ${p.variant === 'line' ? 'transparent' : p.fill}; ${radius}
-      ${p.stroke ? `border: ${p.strokeWidth || 1}px solid ${p.stroke};` : ''}`;
+    const radius = p.variant === 'circle' ? 'border-radius: 50%;' : p.borderRadius ? `border-radius: ${Number(p.borderRadius)}px;` : '';
+    return `background: ${p.variant === 'line' ? 'transparent' : cssValue(p.fill, 'transparent')}; ${radius}
+      ${p.stroke ? `border: ${Number(p.strokeWidth || 1)}px solid ${cssValue(p.stroke, 'transparent')};` : ''}`;
   }
   if (layer.type === 'image') {
     const p = (layer as ImageLayer).props;
-    return p.brightness ? `filter: brightness(${p.brightness});` : '';
+    return p.brightness ? `filter: brightness(${Number(p.brightness)});` : '';
   }
   return '';
 }
@@ -154,7 +155,7 @@ function renderLayerHTML(layer: Layer): string {
   }
   if (layer.type === 'image') {
     const p = (layer as ImageLayer).props;
-    return `    <div class="layer" id="${id}"><img src="${escapeAttr(p.src)}" alt="${escapeAttr(p.alt || layer.name)}" style="width:100%;height:100%;object-fit:${p.objectFit || 'contain'}"></div>`;
+    return `    <div class="layer" id="${id}"><img src="${isSafeAssetUrl(p.src) ? escapeAttr(p.src) : ''}" alt="${escapeAttr(p.alt || layer.name)}" style="width:100%;height:100%;object-fit:${cssValue(p.objectFit, 'contain')}"></div>`;
   }
   if (layer.type === 'particle') {
     const p = (layer as ParticleLayer).props;
@@ -162,7 +163,7 @@ function renderLayerHTML(layer: Layer): string {
     const dots = Array.from({ length: Math.min(p.count, 30) }, (_, i) => {
       const r = (n: number) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
       const size = (p.size * (0.5 + r(i + 1) * 0.8)).toFixed(1);
-      return `<i style="position:absolute;left:${(r(i + 51) * w).toFixed(0)}px;top:${(r(i + 101) * h).toFixed(0)}px;width:${size}px;height:${size}px;border-radius:50%;background:${p.color};opacity:${(0.35 + r(i + 201) * 0.6).toFixed(2)}"></i>`;
+      return `<i style="position:absolute;left:${(r(i + 51) * w).toFixed(0)}px;top:${(r(i + 101) * h).toFixed(0)}px;width:${size}px;height:${size}px;border-radius:50%;background:${escapeAttr(cssValue(p.color, '#fff'))};opacity:${(0.35 + r(i + 201) * 0.6).toFixed(2)}"></i>`;
     }).join('');
     return `    <div class="layer" id="${id}">${dots}</div>`;
   }
@@ -174,8 +175,8 @@ function cssId(id: string): string {
 }
 
 function escapeHTML(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 function escapeAttr(s: string): string {
-  return escapeHTML(s).replace(/"/g, '&quot;');
+  return escapeHTML(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }

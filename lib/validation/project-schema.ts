@@ -1,8 +1,14 @@
 import { z } from 'zod';
+import { isSafeAssetUrl, isSafeCssValue } from '@/lib/validation/safe-values';
 
 // ============================================================
 // ZOD VALIDATION SCHEMAS — AI INTRO STUDIO
 // ============================================================
+
+// Strings that are written into generated CSS/HTML must be plain values (see lib/validation/safe-values.ts).
+const CssValue = z.string().refine(isSafeCssValue, { message: 'Unsafe CSS value' });
+const CssNumberish = z.union([z.number(), CssValue]);
+const AssetUrl = z.string().refine(isSafeAssetUrl, { message: 'Images must be data:, https:, blob: or same-site URLs' });
 
 export const EasingSchema = z.enum([
   'linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out', 'spring',
@@ -51,36 +57,36 @@ export const SizeSchema = z.object({
 
 export const TextLayerPropsSchema = z.object({
   content: z.string(),
-  fontFamily: z.string(),
+  fontFamily: CssValue,
   fontSize: z.number().min(1).max(500),
-  fontWeight: z.union([z.number(), z.string()]),
-  color: z.string(),
+  fontWeight: CssNumberish,
+  color: CssValue,
   align: z.enum(['left', 'center', 'right']).optional().default('center'),
-  letterSpacing: z.union([z.number(), z.string()]).optional(),
-  lineHeight: z.union([z.number(), z.string()]).optional(),
-  textShadow: z.string().optional(),
+  letterSpacing: CssNumberish.optional(),
+  lineHeight: CssNumberish.optional(),
+  textShadow: CssValue.optional(),
 });
 
 export const ImageLayerPropsSchema = z.object({
-  src: z.string(),
+  src: AssetUrl,
   alt: z.string().optional(),
   objectFit: z.enum(['contain', 'cover', 'fill']).optional(),
-  tint: z.string().optional(),
+  tint: CssValue.optional(),
   blur: z.number().min(0).max(100).optional(),
   brightness: z.number().min(0).max(2).optional(),
 });
 
 export const ShapeLayerPropsSchema = z.object({
   variant: z.enum(['circle', 'rect', 'triangle', 'line']),
-  fill: z.string(),
-  stroke: z.string().optional(),
+  fill: CssValue,
+  stroke: CssValue.optional(),
   strokeWidth: z.number().min(0).optional(),
   borderRadius: z.number().min(0).optional(),
 });
 
 export const ParticleLayerPropsSchema = z.object({
   count: z.number().min(1).max(500),
-  color: z.string(),
+  color: CssValue,
   size: z.number().min(1).max(100),
   spread: z.number().min(0).max(1),
   speed: z.number().min(0).max(2),
@@ -132,21 +138,21 @@ export const LayerSchema = z.discriminatedUnion('type', [
 
 export const SolidBackgroundSchema = z.object({
   type: z.literal('solid'),
-  color: z.string(),
+  color: CssValue,
 });
 
 export const GradientBackgroundSchema = z.object({
   type: z.literal('gradient'),
   direction: z.enum(['to-bottom', 'to-right', 'to-top-right', 'radial']),
   stops: z.array(z.object({
-    color: z.string(),
+    color: CssValue,
     position: z.number().min(0).max(100),
   })).min(2),
 });
 
 export const ImageBackgroundSchema = z.object({
   type: z.literal('image'),
-  src: z.string(),
+  src: AssetUrl,
   objectFit: z.enum(['contain', 'cover', 'fill']).optional(),
   blur: z.number().min(0).max(100).optional(),
   brightness: z.number().min(0).max(2).optional(),

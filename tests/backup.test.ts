@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeBackup, parseBackup } from '@/lib/projects/backup';
+import { makeBackup, parseBackup, planRestore, restoreMessage } from '@/lib/projects/backup';
 import { templateProject } from '@/lib/templates/template-project';
 import { SPLASH_LIBRARY } from '@/lib/templates/splash-library';
 
@@ -19,5 +19,19 @@ describe('projects backup', () => {
     expect(parseBackup(mixed)).toHaveLength(1);
     expect(() => parseBackup('{"projects":[]}')).toThrow(/no RippleOne projects/);
     expect(() => parseBackup('not json')).toThrow(/not valid JSON/);
+  });
+});
+
+describe('restore merge rule', () => {
+  it('adds new projects and lets the newer copy of the same project win', () => {
+    const older = { ...a, updatedAt: '2026-01-01T00:00:00Z' }, newer = { ...a, updatedAt: '2026-06-01T00:00:00Z' };
+    const fresh = { ...b, id: 'brand-new' };
+    const plan = planRestore([newer, fresh], [older]);
+    expect(plan.write.map(p => p.id)).toEqual([a.id, 'brand-new']);
+    expect([plan.added, plan.updated, plan.kept]).toEqual([1, 1, 0]);
+    const back = planRestore([older], [newer]);
+    expect(back.write).toEqual([]);
+    expect(back.kept).toBe(1);
+    expect(restoreMessage(back)).toMatch(/kept as they were/);
   });
 });

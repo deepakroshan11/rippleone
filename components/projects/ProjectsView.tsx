@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Download, FolderOpen, LayoutGrid, Plus, Upload } from 'lucide-react';
-import { parseBackup, makeBackup } from '@/lib/projects/backup';
+import { makeBackup, parseBackup, planRestore, restoreMessage } from '@/lib/projects/backup';
 import type { Project } from '@/types/project';
 import { TemplateMotionPlayer } from '@/components/templates/TemplateMotionPlayer';
 
@@ -64,10 +64,10 @@ export function ProjectsView() {
 
   async function restore(file: File) {
     try {
-      const restored = parseBackup(await file.text());
-      for (const p of restored) localStorage.setItem(`project-${p.id}`, JSON.stringify(p));
+      const plan = planRestore(parseBackup(await file.text()), projects);
+      for (const p of plan.write) localStorage.setItem(`project-${p.id}`, JSON.stringify(p));
       window.dispatchEvent(new StorageEvent('storage'));
-      setNote(`Restored ${restored.length} project${restored.length === 1 ? '' : 's'}.`);
+      setNote(restoreMessage(plan));
     } catch (e) {
       setNote(e instanceof DOMException ? 'This browser is out of storage space. Delete some projects and try again.' : `Couldn't restore: ${(e as Error).message}`);
     }
@@ -87,7 +87,7 @@ export function ProjectsView() {
           <Link href="/" className="btn btn-primary btn-sm"><Plus size={15} /> New splash</Link>
         </div>
       </header>
-      {note && <p className="pj-note" role="status">{note}</p>}
+      {note && <p className="pj-note" role="status" aria-live="polite">{note}</p>}
       <div className="tgrid-wrap">
         {projects.length === 0 ? (
           <div className="pj-empty">

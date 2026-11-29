@@ -2,6 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { LIBRARY_BY_SLUG } from '@/lib/templates/splash-library';
 import { templateProject } from '@/lib/templates/template-project';
 
+// The Next.js dev-mode badge can sit on top of the phone editor's bottom tabs; it does not exist in production.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => { addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = 'nextjs-portal{display:none!important}'; document.head.append(s); }); });
+});
+
 const findTemplate = async (page: Page, query: string) => {
   await page.goto('/templates');
   await page.getByLabel('Search templates').fill(query);
@@ -93,4 +98,72 @@ test('unknown pages show the branded 404 with a way back', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'This page slipped away' })).toBeVisible();
   await page.getByRole('link', { name: 'Browse templates' }).click();
   await expect(page).toHaveURL(/\/templates$/);
+});
+
+test('AI design preview can be discarded or applied (AI mocked)', async ({ page, isMobile }) => {
+  const t = LIBRARY_BY_SLUG['cinema-pop'];
+  await page.route('**/api/ai/generate', r => r.fulfill({ json: { spec: t.spec, project: templateProject(t), explanation: 'New design ready.' } }));
+  await page.goto('/editor/template/after-hours');
+  if (isMobile) await page.locator('.st-mtabs button', { hasText: 'AI' }).click();
+  else await page.getByRole('button', { name: /^AI$/ }).first().click();
+  const preview = page.getByText('AI preview');
+  for (const choice of ['Discard', 'Apply']) {
+    await page.getByRole('button', { name: 'Generate', exact: true }).click();
+    await page.getByLabel('AI prompt').fill('A cinema ticket app');
+    await page.locator('.ai-go').click();
+    await expect(page.locator('.ai-result')).toContainText('New design ready.');
+    if (isMobile) await page.locator('.st-mtabs button', { hasText: 'Timeline' }).click();
+    await expect(preview).toBeVisible();
+    await page.getByRole('button', { name: choice, exact: true }).click();
+    await expect(preview).toBeHidden();
+    if (isMobile) await page.locator('.st-mtabs button', { hasText: 'AI' }).click();
+  }
+  await expect(page.locator('button[title^="Undo"]')).toBeEnabled(); // the applied design is an undoable edit
+});
+
+test('back up all → wipe the browser → restore brings projects back', async ({ page }) => {
+  await page.goto('/editor/template/after-hours');
+  await page.locator('button[title^="Save"]').click();
+  await page.goto('/dashboard');
+  const [backup] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Back up all' }).click()]);
+  expect(backup.suggestedFilename()).toMatch(/^rippleone-projects-.*\.json$/);
+  const file = await backup.path();
+
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.getByText('No projects yet')).toBeVisible();
+
+  await page.locator('input[type="file"]').setInputFiles(file);
+  await expect(page.getByRole('status').filter({ hasText: 'Restore complete: 1 added' })).toBeVisible();
+  await expect(page.locator('.phone-splash-frame')).toHaveCount(1);
+
+  // Restoring the same backup again changes nothing and says so.
+  await page.locator('input[type="file"]').setInputFiles(file);
+  await expect(page.getByRole('status').filter({ hasText: 'kept as they were' })).toBeVisible();
+});
+
+test('import shows clear errors for bad links, broken images and unsafe project files', async ({ page }) => {
+  await page.goto('/editor/template/after-hours');
+  const openImport = () => page.getByRole('button', { name: /^Import Figma/ }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Import' });
+
+  await openImport();
+  await dialog.getByRole('tab', { name: /Figma link/ }).click();
+  await dialog.getByPlaceholder(/figma\.com/).fill('https://example.com/not-figma');
+  await dialog.getByPlaceholder('figd_…').fill('figd_0000000000000000');
+  await dialog.getByRole('button', { name: /^Import/ }).last().click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+
+  await dialog.getByRole('tab', { name: /^File/ }).click();
+  await dialog.locator('input[type="file"]').setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('this is not a png') });
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // A project file with injected CSS/script is refused before it reaches the editor.
+  const hostile = templateProject(LIBRARY_BY_SLUG['after-hours']);
+  hostile.background = { type: 'solid', color: 'red}</style><script>alert(1)</script>' };
+  const message = new Promise<string>(res => page.once('dialog', d => { res(d.message()); d.dismiss(); }));
+  await openImport();
+  await dialog.locator('input[type="file"]').setInputFiles({ name: 'evil.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(hostile)) });
+  expect(await message).toMatch(/not a RippleOne project/i);
 });

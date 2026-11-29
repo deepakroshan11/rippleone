@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { ArrowUpRight, Check, Sparkles, Wand2 } from 'lucide-react';
 import { RippleBadge } from '@/components/ai/RippleBadge';
 import type { Layer, Project, ProjectOperation } from '@/types/project';
 
@@ -127,100 +128,75 @@ export function AIPanel({ project, onOperations, onProject, initialPrompt, selec
     ? (spec && refine ? 'e.g. make it warmer, add a tagline "Hear the future"' : 'Describe your app: name, what it does, the vibe…')
     : 'e.g. change the title to Ripple, navy background, faster motion';
 
-  const chip = (active: boolean): React.CSSProperties => ({
-    flex: 1, padding: '0.4rem', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer',
-    fontFamily: 'var(--font-sans)', borderRadius: 6,
-    border: `1px solid ${active ? 'var(--color-border-active)' : 'var(--color-border)'}`,
-    background: active ? 'var(--color-bg-elevated)' : 'transparent',
-    color: active ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
-  });
-
-  const note = (color: string): React.CSSProperties => ({
-    padding: '0.5rem 0.75rem', borderRadius: 6, fontSize: '0.75rem', lineHeight: 1.4,
-    marginBottom: '0.75rem', color, background: `${color}14`, border: `1px solid ${color}40`,
-  });
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', padding: '0.875rem', overflowY: 'auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-        <span style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--color-text-primary)' }}>AI Designer</span>
+    <div className={`ai-panel${isLoading ? ' is-busy' : ''}`}>
+      <div className="ai-head">
+        <span className="ai-title"><Sparkles size={15} className="ai-spark" aria-hidden="true" /><span className="ai-title-text">AI Designer</span></span>
         <RippleBadge online={status ? !!isAI : null} small />
       </div>
 
       {onProject && (
-        <div style={{ display: 'flex', gap: 6, marginBottom: '0.75rem' }}>
-          <button style={chip(mode === 'generate')} onClick={() => setMode('generate')} aria-pressed={mode === 'generate'}>Generate</button>
-          <button style={chip(mode === 'edit')} onClick={() => setMode('edit')} aria-pressed={mode === 'edit'}>Edit current</button>
+        <div className={`ai-seg${mode === 'edit' ? ' right' : ''}`} role="group" aria-label="AI mode">
+          <i className="ai-seg-pill" aria-hidden="true" />
+          <button type="button" onClick={() => setMode('generate')} aria-pressed={mode === 'generate'}>Generate</button>
+          <button type="button" onClick={() => setMode('edit')} aria-pressed={mode === 'edit'}>Edit current</button>
         </div>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.875rem' }}>
-        <textarea
-          value={prompt}
-          onChange={e => setPrompt(e.target.value)}
-          onKeyDown={e => {
-            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run(prompt); }
-          }}
-          placeholder={placeholder}
-          disabled={isLoading}
-          rows={4}
-          maxLength={1500}
-          aria-label="AI prompt"
-          style={{
-            width: '100%', padding: '0.625rem 0.75rem', background: 'var(--color-bg-elevated)',
-            border: '1px solid var(--color-border)', borderRadius: 8, color: 'var(--color-text-primary)',
-            fontFamily: 'var(--font-sans)', fontSize: '0.8rem', resize: 'none', outline: 'none', lineHeight: 1.5,
-          }}
-        />
+      <div className="ai-form">
+        <div className="ai-box">
+          <textarea
+            value={prompt}
+            onChange={e => setPrompt(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run(prompt); }
+            }}
+            placeholder={placeholder}
+            disabled={isLoading}
+            rows={4}
+            maxLength={1500}
+            aria-label="AI prompt"
+          />
+        </div>
 
         {mode === 'generate' && spec !== null && (
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: 'var(--color-text-secondary)', cursor: 'pointer' }}>
+          <label className="ai-refine">
             <input type="checkbox" checked={refine} onChange={e => setRefine(e.target.checked)} />
             Refine the last design (uncheck to start fresh)
           </label>
         )}
 
-        <button
-          onClick={() => run(prompt)}
-          disabled={isLoading || !prompt.trim()}
-          className="btn btn-primary"
-          style={{ width: '100%', padding: '0.5rem', fontSize: '0.8rem' }}
-        >
+        <button type="button" className="ai-go" onClick={() => run(prompt)} disabled={isLoading || !prompt.trim()} aria-busy={isLoading}>
           {isLoading
-            ? (mode === 'generate' ? 'Designing…' : 'Applying…')
-            : mode === 'generate' ? (spec && refine ? 'Refine Splash' : 'Generate Splash') : 'Apply AI Changes'}
+            ? <><span>{mode === 'generate' ? 'Designing' : 'Applying'}</span><span className="ai-dots" aria-hidden="true"><i /><i /><i /></span></>
+            : <><Wand2 size={15} aria-hidden="true" /><span>{mode === 'generate' ? (spec && refine ? 'Refine Splash' : 'Generate Splash') : 'Apply AI Changes'}</span></>}
         </button>
       </div>
 
-      {error && <div style={note('#F87171')}>{error}</div>}
-      {warning && <div style={note('#FBBF24')}>{warning}</div>}
+      {error && <div className="ai-note ai-error" role="alert" key={`e-${error}`}>{error}</div>}
+      {warning && <div className="ai-note ai-warn" role="status">{warning}</div>}
       {result && (
-        <div style={{ ...note('#0A84FF'), display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ flex: 1 }}>{result}</span>
-          {mode === 'edit' && onUndo && <button className="st-btn" style={{ height: 26 }} onClick={() => { onUndo(); setResult(null); }}>Undo</button>}
+        <div className="ai-note ai-result" role="status" key={`r-${result}`}>
+          <span className="ai-result-icon" aria-hidden="true"><Check size={13} strokeWidth={3} /></span>
+          <span className="ai-result-text">{result}</span>
+          {mode === 'edit' && onUndo && <button type="button" className="st-btn ai-undo" onClick={() => { onUndo(); setResult(null); }}>Undo</button>}
         </div>
       )}
 
-      <div style={{ marginTop: 'auto' }}>
-        <div style={{
-          fontSize: '0.68rem', color: 'var(--color-text-muted)', marginBottom: '0.5rem',
-          textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600,
-        }}>
-          {mode === 'generate' ? 'Try' : 'Quick edits'}
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {examples.map(action => (
+      <div className="ai-try">
+        <div className="ai-try-label">{mode === 'generate' ? 'Try' : 'Quick edits'}</div>
+        <div className="ai-chips" key={`${mode}-${selectedLayer?.id ?? ''}`}>
+          {examples.map((action, i) => (
             <button
+              type="button"
               key={action}
+              className="ai-chip"
+              style={{ animationDelay: `${i * 55}ms` }}
               onClick={() => (mode === 'generate' ? setPrompt(action) : run(action))}
               disabled={isLoading}
-              style={{
-                background: 'var(--color-bg-elevated)', border: '1px solid var(--color-border)', borderRadius: 6,
-                color: 'var(--color-text-secondary)', fontSize: '0.75rem', padding: '0.375rem 0.625rem',
-                textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font-sans)',
-              }}
             >
-              {action}
+              <span>{action}</span>
+              <ArrowUpRight size={13} className="ai-chip-go" aria-hidden="true" />
             </button>
           ))}
         </div>

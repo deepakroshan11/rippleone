@@ -20,7 +20,8 @@ Live: [rippleone.vercel.app](https://rippleone.vercel.app)
 
 ## Where data lives
 
-- **Projects** are saved in your browser's `localStorage`. There's no account or cloud sync yet, so use **Export → Project JSON** to keep a copy or move a project to another device.
+- **Projects** are saved in your browser's `localStorage`. There's no account or cloud sync yet, so use **Back up all** on the Projects page to keep a copy, and **Restore** to load it in another browser (the newer copy of a project always wins).
+- **Imported project files and API requests** are validated: colours, fonts and image URLs must be plain, safe values, and every exported HTML/React file escapes what it writes, so a crafted project cannot inject code into an export.
 - **GitHub and Figma tokens** are sent only with the request that needs them. They are never stored on the server, and the GitHub token is kept only in your browser if you choose to remember it.
 
 ## Tech stack
