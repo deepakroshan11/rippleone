@@ -3,14 +3,23 @@ import './globals.css';
 import { LAUNCH_SCRIPT } from '@/lib/shell/launch';
 
 export const metadata: Metadata = {
-  title: 'RippleOne — Mobile App Splash Screen & Launch Motion Studio',
-  description: 'Visual studio for creating authentic animated mobile app launch screens, branded splash progressions, and kinetic logo reveals. Powered by AI.',
-  keywords: ['RippleOne', 'mobile splash screen', 'app intro', 'animated logo', 'launch reveal', 'motion design'],
-  authors: [{ name: 'RippleOne' }],
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://rippleone.vercel.app'),
+  title: 'RippleOne — The Splash Screen Agent',
+  description: 'Describe your app and get an animated splash screen in seconds. Edit it, import from Figma or Canva, and export for Android, iOS and Flutter.',
+  keywords: ['RippleOne', 'splash screen', 'launch screen', 'app intro animation', 'Lottie', 'Flutter splash', 'Android 12 splash', 'iOS launch screen'],
+  applicationName: 'RippleOne',
   openGraph: {
-    title: 'RippleOne',
-    description: 'Design authentic mobile app splash screens and launch animations with AI',
+    title: 'RippleOne — The Splash Screen Agent',
+    description: 'Describe your app. Get an animated splash screen in seconds, ready for Android, iOS and Flutter.',
+    url: '/',
+    siteName: 'RippleOne',
     type: 'website',
+    locale: 'en_US',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'RippleOne — The Splash Screen Agent',
+    description: 'Describe your app. Get an animated splash screen in seconds, ready for Android, iOS and Flutter.',
   },
 };
 

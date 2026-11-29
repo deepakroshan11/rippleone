@@ -74,8 +74,16 @@ export function AppShell({ children }: { children: ReactNode }) {
           : recent.map(r => (
               <button key={r} className="shell-recent" onClick={() => start(r)} title={r}>{r}</button>
             ))}
+        <div className="shell-legal"><Link href="/privacy">Privacy</Link><span aria-hidden>·</span><Link href="/terms">Terms</Link></div>
       </aside>
-      <main className="shell-main">{children}</main>
+      <main className="shell-main">
+        {children}
+        <footer className="shell-foot">
+          <span>© {new Date().getFullYear()} RippleOne</span>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+        </footer>
+      </main>
       {/* Phones: the sidebar is hidden, so the same links sit in a bottom bar. */}
       <nav className="shell-mnav" aria-label="Main">
         {NAV.map(({ href, label, icon: Icon }) => (
