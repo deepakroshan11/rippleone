@@ -1167,3 +1167,8 @@ body:has(.ls.is-handoff) :is(.ah-hero > :not(.ah-title):not(.ah-sub), .ah-hero ~
 .gh-panel.down { bottom: auto; top: calc(100% + 12px); }
 @media (max-width: 640px) { .gh-panel.down { top: auto; bottom: 0; } }
 @media (max-width: 640px) { .gh-panel { max-height: 82vh !important; } }
+/* GitHub panel: a light, see-through dim behind it on every screen size */
+.gh-scrim { display: block; position: fixed; inset: 0; z-index: 59; background: rgba(43,38,32,.16); animation: gh-dim .2s ease-out; }
+@keyframes gh-dim { from { opacity: 0; } }
+@media (max-width: 640px) { .gh-scrim { background: rgba(43,38,32,.24); } }
+@media (prefers-reduced-motion: reduce) { .gh-scrim { animation: none; } }
