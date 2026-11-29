@@ -30,6 +30,8 @@ import { ICON_NAMES } from '@/lib/graphics/icon-data';
 interface EditorProps {
   initialProject: Project;
   initialPanel?: 'layers' | 'ai' | 'export';
+  /** Open the Import dialog straight away (home page "Import from Figma or Canva"). */
+  initialImport?: boolean;
   /** Prompt from the home page: generated on open and applied directly. */
   initialPrompt?: string;
 }
@@ -117,7 +119,7 @@ function timecode(ms: number, fps: number) {
 
 type LeftTab = 'layers' | 'elements' | 'ai';
 
-export default function Editor({ initialProject, initialPanel = 'layers', initialPrompt }: EditorProps) {
+export default function Editor({ initialProject, initialPanel = 'layers', initialPrompt, initialImport = false }: EditorProps) {
   const [state, dispatch] = useReducer(reducer, { project: initialProject, past: [], future: [], gesture: null });
   const { project } = state;
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -134,7 +136,7 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
   const openLeft = (t: LeftTab) => { setTab(t); setSheet('left'); };
   const [aiVariant, setAiVariant] = useState<Project | null>(null);
   const [exporting, setExporting] = useState(false);
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState(initialImport);
   const [fullPreview, setFullPreview] = useState(false);
   const closeFull = useCallback(() => setFullPreview(false), []);
   const [saved, setSaved] = useState(false);
@@ -371,7 +373,7 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
         <button className="st-btn ghost icon" onClick={() => dispatch({ type: 'redo' })} disabled={!state.future.length} title="Redo (Ctrl/⌘ ⇧ Z)"><Redo2 size={16} /></button>
         <div className="grow" />
         <span className="st-desk" style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>{project.canvas.width}×{project.canvas.height} · {fps} fps · {(project.duration / 1000).toFixed(1)}s</span>
-        <button className="st-btn" onClick={() => { setPlaying(false); setImporting(true); }} title="Import from Figma, Canva, SVG, PNG or a project file"><Upload size={15} /> <span className="st-lbl">Import</span></button>
+        <button className="st-btn" onClick={() => { setPlaying(false); setImporting(true); }} aria-label="Import a design from Figma, Canva, SVG, PNG or a project file"><Upload size={15} /> <span className="st-lbl">Import</span><span className="st-tag st-desk">Figma</span></button>
         <button className="st-btn" onClick={save} title="Save (Ctrl/⌘ S)"><Save size={15} /> <span className="st-lbl">{saved ? 'Saved' : 'Save'}</span></button>
         <button className="st-btn primary" onClick={() => { setPlaying(false); setExporting(true); }}><Download size={15} /> Export</button>
       </header>

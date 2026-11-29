@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, ArrowUp } from 'lucide-react';
 import type { LibraryTemplate } from '@/lib/templates/splash-library';
 import { AppShell, useStartPrompt } from '@/components/shell/AppShell';
 import { TemplateGrid } from '@/components/templates/TemplateGrid';
@@ -66,6 +67,8 @@ function PlayfulOne() {
     // In code, "n" is the left player and "e" the right one. The e letter plays on the
     // left (standing on the R) and the n letter on the right (on the l).
     const [O, nLetter, eLetter] = letters;
+    // The tagline under the title: glides to sit under "Ripple" while "One" is away playing.
+    const sub = title.parentElement?.querySelector<HTMLElement>('.ah-sub') ?? null;
     const n = eLetter, e = nLetter;
     const pen = document.createElement('canvas').getContext('2d');
     let anims: Animation[] = [];
@@ -198,6 +201,16 @@ function PlayfulOne() {
         { offset: 1, transform: ball(C[0]) },
       ], once));
       ballTimer = window.setTimeout(() => O.classList.add('is-ball'), ENTER_MS * 0.6);
+      if (sub) {
+        const r = ripple.getBoundingClientRect(), one = word.querySelector('.ah-one')!.getBoundingClientRect();
+        const dx = (r.left + r.right) / 2 - (r.left + one.right) / 2;
+        anims.push(sub.animate([
+          { offset: 0, transform: 'translateX(0px)' },
+          { offset: 0.08, transform: 'translateX(0px)', easing: 'cubic-bezier(.45,0,.2,1)' },
+          { offset: 0.42, transform: `translateX(${dx.toFixed(1)}px)` },
+          { offset: 1, transform: `translateX(${dx.toFixed(1)}px)` },
+        ], once));
+      }
 
       // 2) the rally, on loop, starting the moment n hits the serve.
       const loop = { duration: RALLY_MS, delay: ENTER_MS, iterations: Infinity };
@@ -230,6 +243,7 @@ function PlayfulOne() {
       if (was === 'idle') return;
       const fs = parseFloat(getComputedStyle(title).fontSize);
       const now = [O, n, e].map(l => getComputedStyle(l).transform);
+      const subNow = sub ? getComputedStyle(sub).transform : 'none';
       const netStyle = getComputedStyle(net);
       const netNow = { opacity: netStyle.opacity, transform: netStyle.transform };
       stopAll();
@@ -241,6 +255,7 @@ function PlayfulOne() {
         const mid = `translate(${(m.e * 0.45).toFixed(1)}px, ${(m.f * 0.45 - 0.22 * fs).toFixed(1)}px) rotate(0deg) scale(${k === 0 ? ((s + 1) / 2).toFixed(3) : 1})`;
         l.animate([{ transform: t }, { transform: mid, offset: 0.5 }, { transform: 'none' }], { duration: 520, easing: EASE });
       });
+      if (sub && subNow && subNow !== 'none') sub.animate([{ transform: subNow }, { transform: 'translateX(0px)' }], { duration: 520, easing: EASE });
       if (Number(netNow.opacity) > 0) {
         net.animate([{ opacity: netNow.opacity, transform: netNow.transform === 'none' ? 'scaleY(1)' : netNow.transform }, { opacity: 0, transform: 'scaleY(0)' }], { duration: 240, easing: 'ease-in' });
       }
@@ -385,6 +400,9 @@ export function AgentHome({ templates }: { templates: LibraryTemplate[] }) {
             </span>
           </div>
         </form>
+        <Link className="ah-import" href="/editor/new?import=1">
+          Have a design already? <b>Import from <span className="ah-brand">Figma</span> or <span className="ah-brand b2">Canva</span></b> <ArrowRight className="ah-arrow" size={14} strokeWidth={2.2} />
+        </Link>
       </section>
 
       <TemplateGrid templates={templates} centeredChips />
@@ -415,6 +433,24 @@ const CSS = `
   color: var(--color-text-primary); background: transparent; padding: 2px 4px; }
 .ah-composer textarea::placeholder { color: var(--color-text-faint); }
 .ah-bar { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.ah-import { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; padding: 7px 14px; border-radius: 999px; font-size: 13px; color: var(--color-text-muted); transition: background .15s, color .15s; }
+.ah-import b { font-weight: 600; color: var(--color-text-primary); }
+.ah-import:hover { background: var(--color-bg-elevated); color: var(--color-text-secondary); }
+/* "Figma" and "Canva": a gold-to-blue shine sweeps across them, one after the other */
+.ah-brand { position: relative; display: inline-block; font-weight: 700; color: var(--color-text-primary);
+  background: linear-gradient(100deg, var(--color-text-primary) 0%, var(--color-text-primary) 38%, #E3B16B 46%, #0A84FF 54%, var(--color-text-primary) 62%, var(--color-text-primary) 100%);
+  background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  animation: ah-shine 3.2s cubic-bezier(.45,0,.2,1) infinite; }
+.ah-brand.b2 { animation-delay: .35s; }
+.ah-brand::after { content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, #E3B16B, #0A84FF); transform: scaleX(0); transform-origin: left; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+.ah-import:hover .ah-brand::after { transform: scaleX(1); }
+.ah-import:hover .ah-brand.b2::after { transition-delay: .08s; }
+.ah-arrow { animation: ah-nudge 3.2s ease-in-out infinite; }
+.ah-import:hover .ah-arrow { animation-duration: 1s; }
+@keyframes ah-shine { 0% { background-position: 100% 0; } 55%, 100% { background-position: 0% 0; } }
+@keyframes ah-nudge { 0%, 60%, 100% { transform: translateX(0); } 70% { transform: translateX(4px); } 80% { transform: translateX(0); } 88% { transform: translateX(2px); } }
+@media (prefers-reduced-motion: reduce) { .ah-brand, .ah-arrow { animation: none; } .ah-brand { -webkit-text-fill-color: currentColor; background: none; } }
 .ah-tip { font-size: 11.5px; color: var(--color-text-faint); padding-left: 4px; }
 .ah-right { display: flex; align-items: center; gap: 8px; }
 .ah-send { width: 32px; height: 32px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;

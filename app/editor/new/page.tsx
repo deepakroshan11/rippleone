@@ -80,8 +80,9 @@ const BLANK_PROJECT: Project = {
   ],
 };
 
-export default async function NewProjectPage({ searchParams }: { searchParams: Promise<{ prompt?: string }> }) {
-  const { prompt } = await searchParams;
+export default async function NewProjectPage({ searchParams }: { searchParams: Promise<{ prompt?: string; import?: string }> }) {
+  const { prompt, import: importParam } = await searchParams;
   const initialPrompt = prompt?.trim().slice(0, 1500) || undefined;
-  return <Editor key={initialPrompt ?? 'blank'} initialProject={BLANK_PROJECT} initialPanel="ai" initialPrompt={initialPrompt} />;
+  const openImport = importParam === '1' && !initialPrompt;
+  return <Editor key={initialPrompt ?? (openImport ? 'import' : 'blank')} initialProject={BLANK_PROJECT} initialPanel={openImport ? 'layers' : 'ai'} initialPrompt={initialPrompt} initialImport={openImport} />;
 }
