@@ -401,7 +401,8 @@ export function AgentHome({ templates }: { templates: LibraryTemplate[] }) {
           </div>
         </form>
         <Link className="ah-import" href="/editor/new?import=1">
-          Have a design already? <b>Import from <span className="ah-brand">Figma</span> or <span className="ah-brand b2">Canva</span></b> <ArrowRight className="ah-arrow" size={14} strokeWidth={2.2} />
+          <span className="ah-q">Have a design already?</span>
+          <span className="ah-cta"><b>Import from <span className="ah-brand">Figma</span> or <span className="ah-brand b2">Canva</span></b> <ArrowRight className="ah-arrow" size={14} strokeWidth={2.2} /></span>
         </Link>
       </section>
 
@@ -433,8 +434,9 @@ const CSS = `
   color: var(--color-text-primary); background: transparent; padding: 2px 4px; }
 .ah-composer textarea::placeholder { color: var(--color-text-faint); }
 .ah-bar { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
-.ah-import { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; padding: 7px 14px; border-radius: 999px; font-size: 13px; color: var(--color-text-muted); transition: background .15s, color .15s; }
+.ah-import { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 6px; row-gap: 2px; max-width: 100%; margin-top: 14px; padding: 7px 14px; border-radius: 999px; font-size: 13px; color: var(--color-text-muted); transition: background .15s, color .15s; }
 .ah-import b { font-weight: 600; color: var(--color-text-primary); }
+.ah-q, .ah-cta { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 .ah-import:hover { background: var(--color-bg-elevated); color: var(--color-text-secondary); }
 /* "Figma" and "Canva": a gold-to-blue shine sweeps across them, one after the other */
 .ah-brand { position: relative; display: inline-block; font-weight: 700; color: var(--color-text-primary);
