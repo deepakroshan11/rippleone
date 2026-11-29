@@ -328,6 +328,7 @@ export function AgentHome({ templates }: { templates: LibraryTemplate[] }) {
   const [hint, setHint] = useState(0);
   const [chat, setChat] = useState<Msg[]>([]);
   const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState(false);
 
   async function send(text: string) {
     const value = text.trim();
@@ -345,10 +346,11 @@ export function AgentHome({ templates }: { templates: LibraryTemplate[] }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'failed');
       setChat([...next, { role: 'assistant', text: data.reply, suggestions: data.suggestions }]);
-      if (data.action === 'build' && data.brief) { if (repoNow) requestRepoLogo(); start(data.brief); }
+      if (data.action === 'build' && data.brief) { if (repoNow) requestRepoLogo(); setOpening(true); start(data.brief); }
       else setBusy(false);
     } catch {
       // Chat unavailable: fall back to building straight from what was typed.
+      setOpening(true);
       start(next.filter(m => m.role === 'user').map(m => m.text).join('. '));
     }
   }
@@ -357,6 +359,7 @@ export function AgentHome({ templates }: { templates: LibraryTemplate[] }) {
     setChat(c => [...c, { role: 'assistant', text: `Building a splash for ${s.appName} from ${s.fullName}…` }]);
     setBusy(true);
     requestRepoLogo();
+    setOpening(true);
     start(briefFromRepo(s, prompt));
   }
 
@@ -387,7 +390,9 @@ export function AgentHome({ templates }: { templates: LibraryTemplate[] }) {
                 )}
               </div>
             ))}
-            {busy && <div className="ah-msg assistant"><div className="ah-bubble ah-typing"><span /><span /><span /></div></div>}
+            {busy && (opening
+              ? <div className="ah-msg assistant"><div className="ah-bubble ah-opening"><i className="ah-spin" />Opening your editor…</div></div>
+              : <div className="ah-msg assistant"><div className="ah-bubble ah-typing" aria-label="Thinking"><span /><span /><span /></div></div>)}
           </div>
         )}
 
@@ -485,6 +490,9 @@ const CSS = `
   border: 1px solid var(--color-border); background: var(--color-bg-card); color: var(--color-text-primary); }
 .ah-sugs button:hover { border-color: rgba(0,0,0,.25); }
 .ah-typing { display: inline-flex; gap: 4px; padding: 12px 14px; }
+.ah-opening { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; }
+.ah-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #EADBC6; border-top-color: #C98B3E; animation: ahspin .8s linear infinite; }
+@keyframes ahspin { to { transform: rotate(360deg); } }
 .ah-typing span { width: 6px; height: 6px; border-radius: 50%; background: #AEAEB2; animation: ahdot 1s infinite; }
 .ah-typing span:nth-child(2) { animation-delay: .15s; } .ah-typing span:nth-child(3) { animation-delay: .3s; }
 @keyframes ahdot { 0%,80%,100% { opacity: .3; } 40% { opacity: 1; } }

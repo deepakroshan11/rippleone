@@ -41,7 +41,8 @@ export function TemplateMotionPlayer({
   };
 
   const playheadRef = useRef<number>(defaultPeakTime);
-  playheadRef.current = currentTime;
+  // Keep the ref in step with the playhead after each render (never during render).
+  useEffect(() => { playheadRef.current = currentTime; }, [currentTime]);
 
   // Responsive scale computation to fit smartphone card container
   useEffect(() => {
@@ -159,7 +160,6 @@ export function TemplateMotionPlayer({
     const bg = project.background;
     if (bg.type === 'solid') return { background: bg.color };
     if (bg.type === 'gradient') {
-      const dir = bg.direction === 'radial' ? 'radial-gradient' : 'linear-gradient';
       if (bg.direction === 'radial') {
         const stops = bg.stops.map(s => `${s.color} ${s.position}%`).join(', ');
         return { background: `radial-gradient(circle, ${stops})` };

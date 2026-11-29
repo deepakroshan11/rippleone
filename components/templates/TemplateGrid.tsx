@@ -7,6 +7,7 @@ import {
   Maximize2, Plane, Search, Shirt, ShoppingBag, Sparkles, Utensils, Wallet,
 } from 'lucide-react';
 import type { LibraryTemplate } from '@/lib/templates/splash-library';
+import { filterTemplates } from '@/lib/templates/filter';
 import { templateProject } from '@/lib/templates/template-project';
 import { paletteVariants } from '@/lib/graphics/palette';
 import { TemplateMotionPlayer } from '@/components/templates/TemplateMotionPlayer';
@@ -90,10 +91,7 @@ export function TemplateGrid({ templates, centeredChips = false, search = false 
   const sentinel = useRef<HTMLDivElement>(null);
 
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return templates.filter(t =>
-      (!active || t.category === active) &&
-      (!q || t.name.toLowerCase().includes(q) || t.category.toLowerCase().includes(q) || t.tags.some(tag => tag.includes(q))));
+    return filterTemplates(templates, active, query);
   }, [templates, active, query]);
   const more = shown.length > limit;
 

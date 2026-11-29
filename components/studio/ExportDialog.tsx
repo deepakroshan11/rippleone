@@ -70,7 +70,7 @@ Animated splash screen exported from RippleOne (${project.canvas.width}×${proje
 | \`poster.png\` | Static 1080px frame for app-store listings, \`launch_background\` or a native splash. |
 
 ` +
-          `For a video (MP4/WebM), use Export → Video in the RippleOne editor.
+          `For a video, open this project in RippleOne and choose Export → Video.
 `;
         download(createZip([
           { name: `${name}/index.html`, data: html },

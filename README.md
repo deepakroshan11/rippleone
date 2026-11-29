@@ -1,67 +1,94 @@
 # RippleOne
 
-> The modern studio for designing authentic mobile app splash screens and animated launch experiences.
+> The splash screen agent: describe your app in one sentence and get an animated launch screen you can edit and export for Android, iOS, Flutter and the web.
 
-RippleOne is a specialized motion design platform engineered for mobile product teams, indie hackers, and motion designers. Build production-grade 9:16 app splash screens, animated brand reveals, and seamless launch progressions—powered by real-world archetypes and natural language AI assistance.
+Live: [rippleone.vercel.app](https://rippleone.vercel.app)
 
----
+## What it does
 
-## Highlights
+- **Generate from a sentence.** The home page chat turns a short brief ("a splash screen for my food delivery app, Bitebox") into an editable splash project.
+- **Start from a template.** A gallery of original splash designs with colour variants, search and category filters. Every template name, logo and palette is made for RippleOne and does not copy a real brand.
+- **Edit everything.** The editor has layers, a timeline with playback, undo/redo, a colour wheel that offers the design's own colours, and an AI panel for changes like "make the logo bounce".
+- **Import designs.** Bring in SVG or image files, or a Figma frame link (with your own Figma token). Canva designs come in as exported SVG/PNG files.
+- **Connect a GitHub repo.** Read-only: RippleOne reads the README, app name, brand colours and logo to suggest a matching splash and explain how to add it to your project.
+- **Export.**
 
-* **Authentic Mobile Splash Archetypes**: Curated gallery modeled directly on real consumer apps: Myntra (Fashion), BookMyShow (Cinema & Entertainment), Vodafone Vi (Telecom), Spotify (Audio), Swiggy (Food Delivery), and Findora (Clean Search).
-* **Live Motion Playback**: Scrub and inspect launch progressions directly in the browser with real-time 60fps rendering, responsive device scaling, and one-click replay.
-* **Intelligent AI Assistant**: Natural language prompt interface to modify colors, typography hierarchy, easing curves, and duration with zero latency.
-* **Luxury Navy & White Design System**: Minimalist, high-craft dark mode styled in deep midnight navy (`#060B17`), slate elevation (`#142240`), and crisp white typography.
-* **Developer Export**: Clean export to standalone HTML/CSS/JS bundles, pure React/Framer Motion components, and portable Project JSON schemas.
+  | Format | Where it's made |
+  |---|---|
+  | Video (WebM/MP4, whichever the browser supports), PNG poster, Lottie JSON, Flutter package, native splash files, a full developer bundle (.zip) | In the browser |
+  | HTML, React component, project JSON | `POST /api/export` |
 
----
+## Where data lives
 
-## Tech Stack
+- **Projects** are saved in your browser's `localStorage`. There's no account or cloud sync yet, so use **Export → Project JSON** to keep a copy or move a project to another device.
+- **GitHub and Figma tokens** are sent only with the request that needs them. They are never stored on the server, and the GitHub token is kept only in your browser if you choose to remember it.
 
-* **Framework**: Next.js 15 (App Router, React 19)
-* **Styling**: Tailwind CSS & Modern Vanilla CSS Design Tokens
-* **Motion Engine**: HTML5 Canvas / requestAnimationFrame with easing interpolation
-* **AI Engine**: Dual-mode engine supporting built-in instant heuristic operations and local Ollama (Qwen 4B)
-* **Type Safety**: TypeScript & Zod Schema Validation
+## Tech stack
 
----
+- Next.js 16 (App Router, Turbopack) and React 19
+- TypeScript, with Zod for validating every API request
+- Plain CSS design tokens in `app/globals.css` (a warm light theme: Floral White, beige, gold and espresso ink)
+- A canvas / `requestAnimationFrame` motion engine in `lib/engine`
+- AI providers, tried in order: Gemini → Groq → local Ollama → a built-in offline designer (so the app still works with no API key)
 
-## Getting Started
+## Getting started
 
-### 1. Install Dependencies
 ```bash
 npm install
+cp .env.example .env.local   # add at least one AI key (optional; see below)
+npm run dev                  # http://localhost:3000
 ```
 
-### 2. Run Local Development Server
-```bash
-npm run dev
+| Variable | Purpose |
+|---|---|
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Google AI Studio (free tier). First choice. |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Groq (free tier). Backup. |
+| `OLLAMA_BASE_URL`, `AI_MODEL_NAME` | Local Ollama, for development. |
+| `AI_RATE_LIMIT_PER_HOUR` | Per-IP limit on AI requests. |
+| `NEXT_PUBLIC_SITE_URL` | Canonical URL for share previews (defaults to the Vercel URL). |
+| `NEXT_PUBLIC_MAX_PROJECT_SIZE` | Maximum project size accepted by the API, in bytes (default 5 MB). |
+
+Without any key, the built-in designer still generates and edits splashes.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Production build |
+| `npm run lint` | ESLint (should pass with no errors) |
+| `npm test` | Vitest: template validity, gallery search, save/restore round trip, AI operations, Figma/GitHub input parsing, export API |
+| `npx tsc --noEmit -p .` | Type check |
+
+## Project structure
+
 ```
-
-Open [http://localhost:3000](http://localhost:3000) to launch RippleOne in your browser.
-
----
-
-## Project Structure
-
+app/
+  page.tsx                 Home: the splash screen agent chat
+  templates/               Template gallery and detail pages
+  editor/                  Editor (new project, or from a template)
+  dashboard/               Projects saved in this browser
+  privacy/, terms/         Plain-language legal pages
+  api/
+    ai/                    chat, generate, modify, status
+    export/                HTML / React / JSON export
+    import/figma/          Figma frame import + image proxy
+    github/                Read-only repo summary
+components/
+  home/                    Agent chat, GitHub connect, animated title
+  editor/, studio/         Editor shell, stage, timeline, inspector, colour wheel, import/export dialogs
+  templates/               Gallery grid, motion player, detail view
+  shell/                   App shell, launch splash
+lib/
+  ai/                      Providers, prompts, spec builder, offline designer
+  engine/                  Animation, canvas rendering, project operations
+  export/                  Lottie, Flutter, native splash generators
+  import/                  SVG / image / Figma import
+  github/                  Repo reading and chat context
+  templates/               Original template library
+generators/                HTML and React code generators
+types/project.ts           Project and layer schema
 ```
-├── app/
-│   ├── dashboard/          # Project overview & workspace metrics
-│   ├── editor/             # Multi-track motion canvas & timeline editor
-│   ├── templates/          # Live interactive splash screen gallery
-│   ├── globals.css         # Luxury navy design tokens & primitives
-│   └── page.tsx            # RippleOne home landing experience
-├── components/
-│   ├── ai/                 # Minimalist AI Assistant panel
-│   ├── editor/             # Timeline, Layers, Properties, and Canvas
-│   └── templates/          # Motion player cards & detail views
-├── templates/
-│   └── registry.ts         # Authentic 9:16 splash screen definitions
-└── types/
-    └── project.ts          # Core schema & layer primitives
-```
-
----
 
 ## License
 

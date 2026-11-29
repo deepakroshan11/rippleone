@@ -3,10 +3,13 @@ import { z } from 'zod';
 import { ProjectSchema } from '@/lib/validation/project-schema';
 import { generateHTML } from '@/generators/web/html-generator';
 import { generateReact } from '@/generators/react/react-generator';
+import type { Project } from '@/types/project';
 
 const RequestSchema = z.object({
   project: ProjectSchema,
-  target: z.enum(['json', 'html', 'react', 'webm', 'mp4', 'gif']),
+  // Video, GIF, Lottie, Flutter and PNG exports are rendered in the browser (see ExportDialog);
+  // this route only builds the code/text formats.
+  target: z.enum(['json', 'html', 'react']),
 });
 
 export async function POST(request: NextRequest) {
@@ -42,7 +45,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (target === 'html') {
-      const html = generateHTML(project as any);
+      const html = generateHTML(project as Project);
       const slug = slugify(project.name);
 
       // Create a simple "zip" response with just the HTML file
@@ -56,7 +59,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (target === 'react') {
-      const code = generateReact(project as any);
+      const code = generateReact(project as Project);
       const slug = slugify(project.name);
 
       return new NextResponse(code, {
@@ -67,16 +70,10 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    if (target === 'webm') {
-      return NextResponse.json({
-        error: 'Video export requires a rendering service. Currently only available in the cloud version.',
-      }, { status: 501 });
-    }
-
     return NextResponse.json({ error: `Export target '${target}' not supported` }, { status: 400 });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Export error:', err);
-    return NextResponse.json({ error: `Export failed: ${err.message}` }, { status: 500 });
+    return NextResponse.json({ error: `Export failed: ${err instanceof Error ? err.message : String(err)}` }, { status: 500 });
   }
 }
 

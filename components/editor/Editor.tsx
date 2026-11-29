@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import Link from 'next/link';
 import {
   ChevronLeft, Download, Grid3x3, Hand, Layers as LayersIcon, Pause, Play, Plus, Redo2, Repeat, Save, SkipBack, SkipForward,
-  Sparkles, StepBack, StepForward, Undo2, Upload, Palette, SlidersHorizontal, GanttChart, Maximize2,
+  Sparkles, StepBack, StepForward, Undo2, Upload, Palette, SlidersHorizontal, GanttChart, Maximize2, Check,
 } from 'lucide-react';
 import { ProjectSchema } from '@/lib/validation/project-schema';
 import type { Background, Layer, Project, ProjectOperation } from '@/types/project';
@@ -151,6 +151,7 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
   const [fullPreview, setFullPreview] = useState(false);
   const closeFull = useCallback(() => setFullPreview(false), []);
   const [saved, setSaved] = useState(false);
+  const [designing, setDesigning] = useState(false);
 
   const shown = aiVariant ?? project;
   // Quick picks in every colour wheel: the design palette first, then colours the layers use.
@@ -293,7 +294,7 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
     try {
       localStorage.setItem(`project-${project.id}`, JSON.stringify({ ...project, updatedAt: new Date().toISOString() }));
       setSaved(true);
-      setTimeout(() => setSaved(false), 1600);
+      setTimeout(() => setSaved(false), 2800);
     } catch (e) {
       alert(`Could not save: ${(e as Error).message}`);
     }
@@ -385,9 +386,12 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
         <div className="grow" />
         <span className="st-desk" style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>{project.canvas.width}×{project.canvas.height} · {fps} fps · {(project.duration / 1000).toFixed(1)}s</span>
         <button className="st-btn" onClick={() => { setPlaying(false); setImporting(true); }} aria-label="Import a design from Figma, Canva, SVG, PNG or a project file"><Upload size={15} /> <span className="st-lbl">Import</span><span className="st-tag st-desk">Figma</span></button>
-        <button className="st-btn" onClick={save} title="Save (Ctrl/⌘ S)"><Save size={15} /> <span className="st-lbl">{saved ? 'Saved' : 'Save'}</span></button>
+        <button className="st-btn" onClick={save} title="Save (Ctrl/⌘ S)">{saved ? <Check size={15} /> : <Save size={15} />} <span className="st-lbl">{saved ? 'Saved' : 'Save'}</span></button>
         <button className="st-btn primary" onClick={() => { setPlaying(false); setExporting(true); }}><Download size={15} /> Export</button>
       </header>
+      {saved && (
+        <div className="st-toast" role="status"><Check size={15} /><span>Saved in this browser. Find it any time in <Link href="/dashboard">Projects</Link>.</span></div>
+      )}
 
       {/* ---------- left: layers / elements / AI ---------- */}
       <aside className="st-left">
@@ -402,7 +406,7 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
         {/* Kept mounted (hidden) so an in-flight AI request and its prompt survive tab switches. */}
         <div className="st-scroll" style={{ display: tab === 'ai' ? 'block' : 'none' }}>
           <AIPanel project={project} onOperations={onAIOperations} onProject={onAIProject} initialPrompt={initialPrompt}
-            selectedLayer={selected} onUndo={() => dispatch({ type: 'undo' })} onIconRequest={onIconRequest} />
+            selectedLayer={selected} onUndo={() => dispatch({ type: 'undo' })} onIconRequest={onIconRequest} onDesigning={setDesigning} />
         </div>
       </aside>
 
@@ -433,6 +437,7 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
           interactive={interactive}
           guides={guides}
         />
+        {designing && <DesigningOverlay />}
         <div className="st-transport">
           <button className="st-btn ghost icon" onClick={() => seek(0)} title="Go to start (Home)"><SkipBack size={15} /></button>
           <button className="st-btn ghost icon st-desk" onClick={() => step(-1)} title="Previous frame (←)"><StepBack size={15} /></button>
@@ -513,5 +518,26 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
       {exporting && <ExportDialog project={shown} time={time} onClose={() => setExporting(false)} />}
     </div>
     </DesignColoursContext.Provider>
+  );
+}
+
+const DESIGN_STEPS = ['Reading your brief', 'Choosing colours and fonts', 'Placing your logo and title', 'Animating the entrance'];
+
+/** Shown over the stage while the AI designs a new splash, so the wait never feels stuck. */
+function DesigningOverlay() {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setStep(s => Math.min(s + 1, DESIGN_STEPS.length - 1)), 1500);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <div className="st-designing" role="status" aria-live="polite">
+      <div className="st-designing-card">
+        <Sparkles size={18} className="st-designing-icon" />
+        <b>Designing your splash…</b>
+        <span>{DESIGN_STEPS[step]}</span>
+        <i className="st-designing-bar"><i /></i>
+      </div>
+    </div>
   );
 }

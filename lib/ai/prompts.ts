@@ -62,9 +62,15 @@ Operation shapes (use existing layer ids exactly):
 
 Rules: make the smallest set of operations that fully satisfies the request; keep text readable (strong contrast); keep layouts centred on x=540 unless asked; never invent layer ids except when adding.`;
 
+/** The layer fields the modify prompt needs. */
+type SummaryLayer = {
+  id: string; name?: string; type: string; position?: unknown; size?: unknown; scale?: unknown;
+  opacity?: unknown; timeline?: unknown; animation?: unknown; props?: unknown;
+};
+
 /** Compact project summary for the modify prompt (saves free-tier tokens). */
 export function summarizeProject(project: {
-  duration: number; background: unknown; layers: Array<Record<string, any>>;
+  duration: number; background: unknown; layers: ReadonlyArray<SummaryLayer>;
 }): string {
   return JSON.stringify({
     duration: project.duration,
@@ -72,7 +78,7 @@ export function summarizeProject(project: {
     layers: project.layers.map(l => ({
       id: l.id, name: l.name, type: l.type, position: l.position, size: l.size, scale: l.scale,
       opacity: l.opacity, timeline: l.timeline, animation: l.animation,
-      props: l.type === 'image' ? { src: l.props?.src } : l.props,
+      props: l.type === 'image' ? { src: (l.props as { src?: unknown } | undefined)?.src } : l.props,
     })),
   });
 }

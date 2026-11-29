@@ -53,7 +53,7 @@ export function ProjectsView() {
       <header className="page-head">
         <div>
           <h1 className="page-title">Projects</h1>
-          <p className="page-sub">Splash screens you saved in this browser.</p>
+          <p className="page-sub">Splash screens you saved in this browser. They are not synced to an account, so export a project file to keep a copy or move it to another device.</p>
         </div>
         <Link href="/" className="btn btn-primary btn-sm"><Plus size={15} /> New splash</Link>
       </header>

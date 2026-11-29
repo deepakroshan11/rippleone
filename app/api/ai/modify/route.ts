@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
     const result = await generateJSON(
       {
         system: MODIFY_SYSTEM,
-        user: `Current project: ${summarizeProject(project as any)}\n\nRequest: ${prompt}`,
+        user: `Current project: ${summarizeProject(project)}\n\nRequest: ${prompt}`,
         temperature: 0.3,
       },
       raw => {

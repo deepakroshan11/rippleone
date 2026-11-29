@@ -822,7 +822,7 @@ export function buildProjectFromSpec(spec: SplashSpec, prompt = ''): Project {
       break;
     }
     case 'monoline': {
-      // Myntra-style ribbon monogram: each stroke draws on as an overlapping gradient ribbon.
+      // Ribbon monogram: each stroke draws on as an overlapping gradient ribbon.
       const ch = (spec.monogram || spec.appName.replace(/[^A-Za-z]/g, '').slice(0, 1) || 'M').toUpperCase()[0];
       const strokes = LETTER_STROKES[ch] ?? LETTER_STROKES.M;
       const size = 440, thick = Math.round(size * 0.17), ox = CX - size / 2, oy = 800 - size / 2;

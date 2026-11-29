@@ -1,4 +1,4 @@
-import type { Project, ProjectOperation, Layer, TextLayer, ShapeLayer, ImageLayer } from '@/types/project';
+import type { Project, ProjectOperation, Layer, TextLayer } from '@/types/project';
 
 interface LocalAIResult {
   operations: ProjectOperation[];

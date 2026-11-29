@@ -33,11 +33,13 @@ interface AIPanelProps {
   onIconRequest?: (text: string) => boolean;
   /** Generate this immediately on mount (prompt typed on the home page). */
   initialPrompt?: string;
+  /** Told whether a new design is being generated, so the editor can show progress on the stage. */
+  onDesigning?: (designing: boolean) => void;
 }
 
 interface Status { engine: string; model: string }
 
-export function AIPanel({ project, onOperations, onProject, initialPrompt, selectedLayer, onUndo, onIconRequest }: AIPanelProps) {
+export function AIPanel({ project, onOperations, onProject, initialPrompt, selectedLayer, onUndo, onIconRequest, onDesigning }: AIPanelProps) {
   const [mode, setMode] = useState<Mode>(onProject ? 'generate' : 'edit');
   const [prompt, setPrompt] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -102,6 +104,8 @@ export function AIPanel({ project, onOperations, onProject, initialPrompt, selec
       setIsLoading(false);
     }
   }, [mode, refine, spec, project, onOperations, onProject, isLoading, selectedLayer, onIconRequest]);
+
+  useEffect(() => { onDesigning?.(isLoading && mode === 'generate'); }, [isLoading, mode, onDesigning]);
 
   const startedRef = useRef(false);
   useEffect(() => {
