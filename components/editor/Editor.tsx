@@ -7,7 +7,7 @@ import {
   Sparkles, StepBack, StepForward, Undo2, Upload, Palette, SlidersHorizontal, GanttChart, Maximize2,
 } from 'lucide-react';
 import { ProjectSchema } from '@/lib/validation/project-schema';
-import type { Layer, Project, ProjectOperation } from '@/types/project';
+import type { Background, Layer, Project, ProjectOperation } from '@/types/project';
 import { applyOperations } from '@/lib/engine/apply-operations';
 import {
   addLayer, duplicateLayer, moveLayerZ, removeLayer, setDuration, splitLayer, updateLayer,
@@ -18,6 +18,7 @@ import { TimelinePanel } from '@/components/studio/TimelinePanel';
 import { Inspector } from '@/components/studio/Inspector';
 import { ElementsPanel, LayersPanel } from '@/components/studio/LeftPanels';
 import { ExportDialog } from '@/components/studio/ExportDialog';
+import { ImportDialog, type ImportMode } from '@/components/studio/ImportDialog';
 import { DesignPanel } from '@/components/studio/DesignPanel';
 import { ContextBar } from '@/components/studio/ContextBar';
 import { DesignColoursContext } from '@/components/studio/ColorWheel';
@@ -133,6 +134,7 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
   const openLeft = (t: LeftTab) => { setTab(t); setSheet('left'); };
   const [aiVariant, setAiVariant] = useState<Project | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [fullPreview, setFullPreview] = useState(false);
   const closeFull = useCallback(() => setFullPreview(false), []);
   const [saved, setSaved] = useState(false);
@@ -326,7 +328,6 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
   }, [togglePlay, duplicateSelected, deleteSelected, splitSelected, save, seek, shown.duration, fps, selectedId, edit]);
 
   // ---------- import a saved project (.json) ----------
-  const importRef = useRef<HTMLInputElement>(null);
   const importProject = useCallback(async (file: File) => {
     try {
       const parsed = ProjectSchema.safeParse(JSON.parse(await file.text()));
@@ -338,6 +339,23 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
       alert(`Could not import: ${(e as Error).message}`);
     }
   }, [seek]);
+
+  // A design from Figma / Canva / SVG / PNG: replace the design (undoable) or add its layers.
+  const importLayers = useCallback((layers: Layer[], background: Background | undefined, mode: ImportMode, name: string) => {
+    if (mode === 'replace') {
+      dispatch({ type: 'replace', record: true, project: {
+        ...project, name: name || project.name, spec: undefined, camera: undefined,
+        background: background ?? project.background,
+        layers: layers.map((l, i) => ({ ...l, zIndex: i })),
+      } });
+    } else {
+      edit(p => layers.reduce((acc, l) => addLayer(acc, l), p));
+    }
+    setSelectedId(null);
+    setTab('layers');
+    seek(0);
+    setPlaying(true);
+  }, [project, edit, seek]);
 
   return (
     <DesignColoursContext.Provider value={designColours}>
@@ -353,9 +371,7 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
         <button className="st-btn ghost icon" onClick={() => dispatch({ type: 'redo' })} disabled={!state.future.length} title="Redo (Ctrl/⌘ ⇧ Z)"><Redo2 size={16} /></button>
         <div className="grow" />
         <span className="st-desk" style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>{project.canvas.width}×{project.canvas.height} · {fps} fps · {(project.duration / 1000).toFixed(1)}s</span>
-        <button className="st-btn" onClick={() => importRef.current?.click()} title="Open a saved project (.json)"><Upload size={15} /> <span className="st-lbl">Import</span></button>
-        <input ref={importRef} type="file" accept="application/json,.json" hidden aria-label="Import project file"
-          onChange={e => { const f = e.target.files?.[0]; if (f) importProject(f); e.target.value = ''; }} />
+        <button className="st-btn" onClick={() => { setPlaying(false); setImporting(true); }} title="Import from Figma, Canva, SVG, PNG or a project file"><Upload size={15} /> <span className="st-lbl">Import</span></button>
         <button className="st-btn" onClick={save} title="Save (Ctrl/⌘ S)"><Save size={15} /> <span className="st-lbl">{saved ? 'Saved' : 'Save'}</span></button>
         <button className="st-btn primary" onClick={() => { setPlaying(false); setExporting(true); }}><Download size={15} /> Export</button>
       </header>
@@ -480,6 +496,7 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
 
       {/* Export what is on screen — including an AI preview that hasn't been applied yet. */}
       {fullPreview && <FullscreenPreview project={shown} onClose={closeFull} />}
+      {importing && <ImportDialog project={project} onClose={() => setImporting(false)} onProjectFile={importProject} onLayers={importLayers} />}
       {exporting && <ExportDialog project={shown} time={time} onClose={() => setExporting(false)} />}
     </div>
     </DesignColoursContext.Provider>

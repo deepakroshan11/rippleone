@@ -1072,3 +1072,25 @@ body:has(.ls.is-handoff) :is(.ah-hero > :not(.ah-title):not(.ah-sub), .ah-hero ~
 .pj-empty h2 { font-family: var(--font-serif); font-weight: 400; font-size: 30px; letter-spacing: -0.01em; }
 .pj-empty p { margin-top: 8px; font-size: 14px; line-height: 1.55; color: var(--color-text-muted); }
 .pj-empty-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+
+/* ---------- Import dialog (components/studio/ImportDialog.tsx) ---------- */
+.im { width: 520px; }
+.im-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 11px; background: var(--soft); margin-bottom: 14px; }
+.im-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--color-text-muted); cursor: pointer; }
+.im-tabs button.on { background: var(--color-bg-card); color: var(--color-text-primary); box-shadow: var(--shadow-sm); }
+.im-drop { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 16px; border: 1.5px dashed var(--color-border-active); border-radius: 16px; background: var(--color-bg-surface); color: var(--color-text-secondary); text-align: center; cursor: pointer; transition: background .15s, border-color .15s; }
+.im-drop:hover, .im-drop.over { background: var(--sel); border-color: var(--color-accent); }
+.im-drop strong { font-size: 14.5px; color: var(--color-text-primary); }
+.im-drop span { font-size: 12.5px; color: var(--color-text-muted); }
+.im-help { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-size: 12.5px; line-height: 1.5; color: var(--color-text-muted); }
+.im-help svg { flex-shrink: 0; margin-top: 2px; }
+.im-form { display: flex; flex-direction: column; gap: 12px; }
+.im-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--color-text-secondary); }
+.im-form input:not([type=checkbox]) { height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--color-bg-surface); font: inherit; font-size: 13.5px; font-weight: 400; color: var(--color-text-primary); outline: 0; min-width: 0; }
+.im-form input:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-glow); }
+.im-form .im-check { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; }
+.im-mode { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 16px; font-size: 13px; }
+.im-mode label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.im-status { margin-top: 12px; font-size: 12.5px; color: var(--color-text-muted); }
+.im-error { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(255,59,48,.08); border: 1px solid rgba(255,59,48,.25); color: #B3261E; font-size: 12.5px; line-height: 1.45; }
+.im-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
