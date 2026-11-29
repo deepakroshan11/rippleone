@@ -7,6 +7,11 @@ import type { LibraryTemplate } from '@/lib/templates/splash-library';
 import { AppShell, useStartPrompt } from '@/components/shell/AppShell';
 import { TemplateGrid } from '@/components/templates/TemplateGrid';
 import { RippleBadge } from '@/components/ai/RippleBadge';
+import { GitHubConnect } from '@/components/home/GitHubConnect';
+import { briefFromRepo, contextFromRepo, getConnection, type RepoSummary } from '@/lib/github/connection';
+
+/** Ask the editor to put the connected repo's own icon into the generated splash. */
+function requestRepoLogo() { try { sessionStorage.setItem('rippleone_use_repo_logo', '1'); } catch { /* ignore */ } }
 
 const PLACEHOLDERS = [
   'Create a splash screen for my food delivery app, Bitebox',
@@ -328,23 +333,31 @@ export function AgentHome({ templates }: { templates: LibraryTemplate[] }) {
     const value = text.trim();
     if (!value || busy) return;
     const next: Msg[] = [...chat, { role: 'user', text: value }];
+    const repoNow = getConnection();
     setChat(next);
     setPrompt('');
     setBusy(true);
     try {
       const res = await fetch('/api/ai/chat', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: next.map(({ role, text }) => ({ role, text })) }),
+        body: JSON.stringify({ messages: next.map(({ role, text }) => ({ role, text })), repo: repoNow ? contextFromRepo(repoNow) : undefined }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'failed');
       setChat([...next, { role: 'assistant', text: data.reply, suggestions: data.suggestions }]);
-      if (data.action === 'build' && data.brief) start(data.brief);
+      if (data.action === 'build' && data.brief) { if (repoNow) requestRepoLogo(); start(data.brief); }
       else setBusy(false);
     } catch {
       // Chat unavailable: fall back to building straight from what was typed.
       start(next.filter(m => m.role === 'user').map(m => m.text).join('. '));
     }
+  }
+
+  function makeFromRepo(s: RepoSummary) {
+    setChat(c => [...c, { role: 'assistant', text: `Building a splash for ${s.appName} from ${s.fullName}…` }]);
+    setBusy(true);
+    requestRepoLogo();
+    start(briefFromRepo(s, prompt));
   }
 
   useEffect(() => {
@@ -394,6 +407,7 @@ export function AgentHome({ templates }: { templates: LibraryTemplate[] }) {
           <div className="ah-bar">
             <span className="ah-tip">Name · what it does · vibe</span>
             <span className="ah-right">
+              <GitHubConnect onMakeSplash={makeFromRepo} onAsk={send} />
               <RippleBadge online={online} />
               <button type="submit" className="ah-send" disabled={!prompt.trim() || busy} aria-label="Generate splash">
                 <ArrowUp size={16} strokeWidth={2.4} />
@@ -414,7 +428,7 @@ export function AgentHome({ templates }: { templates: LibraryTemplate[] }) {
 
 const CSS = `
 /* at least ~1 title-height of air on top: the letters play ball up there (short landscape phones) */
-.ah-hero { max-width: 660px; margin: 0 auto; padding: max(13vh, 84px) 16px 8px; text-align: center; }
+.ah-hero { max-width: 660px; margin: 0 auto; padding: max(13vh, 84px) 16px 8px; text-align: center; overflow-x: clip; }
 .ah-title { font-family: var(--font-serif); font-weight: 400; font-size: 72px; line-height: 1; letter-spacing: -0.01em; cursor: default; user-select: none; -webkit-tap-highlight-color: transparent; position: relative; }
 .ah-one { display: inline-block; white-space: nowrap; }
 .ah-one i { display: inline-block; font-style: normal; position: relative; will-change: transform; }

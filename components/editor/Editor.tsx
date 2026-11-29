@@ -22,6 +22,17 @@ import { ImportDialog, type ImportMode } from '@/components/studio/ImportDialog'
 import { DesignPanel } from '@/components/studio/DesignPanel';
 import { ContextBar } from '@/components/studio/ContextBar';
 import { DesignColoursContext } from '@/components/studio/ColorWheel';
+import { getConnection } from '@/lib/github/connection';
+
+/** A splash made from a connected GitHub repo uses the app's real icon (asked for by the home page). */
+function withRepoLogo(p: Project): Project {
+  let asked = false;
+  try { asked = sessionStorage.getItem('rippleone_use_repo_logo') === '1'; sessionStorage.removeItem('rippleone_use_repo_logo'); } catch { /* ignore */ }
+  const logo = asked ? getConnection()?.logo : null;
+  if (!logo) return p;
+  return { ...p, layers: p.layers.map(l => l.type === 'image' && /app icon|logo|\bmark\b|emblem/i.test(l.name)
+    ? { ...l, props: { ...l.props, src: logo, objectFit: 'contain' as const } } : l) };
+}
 import { FullscreenPreview } from '@/components/templates/FullscreenPreview';
 import { buildProjectFromSpec } from '@/lib/ai/spec-builder';
 import { SplashSpecSchema, type SplashSpec } from '@/lib/ai/splash-spec';
@@ -236,7 +247,7 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
   const onAIProject = useCallback((generated: Project) => {
     if (autoApply.current) {
       autoApply.current = false;
-      dispatch({ type: 'replace', project: generated, record: true });
+      dispatch({ type: 'replace', project: withRepoLogo(generated), record: true });
     } else {
       setAiVariant(generated);
     }
