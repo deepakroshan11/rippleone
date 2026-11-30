@@ -6,6 +6,7 @@ import { FileUp, Info, Link2, X } from 'lucide-react';
 import type { Background, Layer, Project } from '@/types/project';
 import { fileToPlan, inlineImages } from '@/lib/import/file-import';
 import { planToLayers, type ImportPlan } from '@/lib/import/plan';
+import { track } from '@/lib/stats/client';
 
 export type ImportMode = 'replace' | 'add';
 interface Props {
@@ -32,16 +33,22 @@ export function ImportDialog({ project, onClose, onProjectFile, onLayers }: Prop
   const [remember, setRemember] = useState(() => readToken() !== '');
   const input = useRef<HTMLInputElement>(null);
 
-  const finish = (plan: ImportPlan) => {
+  const finish = (plan: ImportPlan, kind: string) => {
     onLayers(planToLayers(plan, project.canvas, project.duration), plan.background, mode, plan.name);
+    track('import', { kind });
     onClose();
   };
 
   async function importFile(file: File) {
     setError('');
-    if (/\.json$/i.test(file.name) || file.type === 'application/json') { onProjectFile(file); onClose(); return; }
+    if (/\.json$/i.test(file.name) || file.type === 'application/json') {
+      onProjectFile(file);
+      track('import', { kind: 'project file' });
+      onClose();
+      return;
+    }
     setBusy('Reading your design…');
-    try { finish(await fileToPlan(file, project.canvas)); }
+    try { finish(await fileToPlan(file, project.canvas), /\.svg$/i.test(file.name) || file.type === 'image/svg+xml' ? 'SVG' : 'image'); }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(''); }
   }
@@ -57,7 +64,7 @@ export function ImportDialog({ project, onClose, onProjectFile, onLayers }: Prop
       const plan = data.plan as ImportPlan;
       setBusy('Downloading layers…');
       await inlineImages(plan, (d, n) => setBusy(`Downloading layers… ${d}/${n}`));
-      finish(plan);
+      finish(plan, 'Figma');
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(''); }
   }

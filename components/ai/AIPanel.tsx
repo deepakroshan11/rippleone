@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { ArrowUpRight, Check, Sparkles, Wand2 } from 'lucide-react';
 import { RippleBadge } from '@/components/ai/RippleBadge';
+import { track } from '@/lib/stats/client';
 import type { Layer, Project, ProjectOperation } from '@/types/project';
 
 type Mode = 'generate' | 'edit';
@@ -78,6 +79,7 @@ export function AIPanel({ project, onOperations, onProject, initialPrompt, selec
         if (!res.ok) throw new Error(data.error || 'Generation failed');
         setSpec(data.spec);
         onProject?.(data.project);
+        track('ai_design', data.spec?.layout ? { layout: data.spec.layout } : undefined);
         setResult(data.explanation || 'Splash generated. Apply it to keep it.');
         if (data.warning) setWarning(data.warning);
       } else {
@@ -93,6 +95,7 @@ export function AIPanel({ project, onOperations, onProject, initialPrompt, selec
         if (!res.ok) throw new Error(data.error || 'AI request failed');
         if (data.operations?.length) {
           onOperations(data.operations);
+          track('ai_edit');
           setResult(data.explanation || `Applied ${data.operations.length} change(s).`);
         } else {
           setResult('No changes detected. Try naming a colour, the title, or timing.');
@@ -100,6 +103,7 @@ export function AIPanel({ project, onOperations, onProject, initialPrompt, selec
       }
       setPrompt('');
     } catch (err) {
+      track('ai_error', { mode });
       setError(err instanceof Error ? err.message : 'Unable to process prompt. Please try again.');
     } finally {
       setIsLoading(false);

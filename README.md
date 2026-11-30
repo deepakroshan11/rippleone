@@ -23,6 +23,7 @@ Live: [rippleone.vercel.app](https://rippleone.vercel.app)
 - **Projects** are saved in your browser's `localStorage`. There's no account or cloud sync yet, so use **Back up all** on the Projects page to keep a copy, and **Restore** to load it in another browser (the newer copy of a project always wins).
 - **Imported project files and API requests** are validated: colours, fonts and image URLs must be plain, safe values, and every exported HTML/React file escapes what it writes, so a crafted project cannot inject code into an export.
 - **GitHub and Figma tokens** are sent only with the request that needs them. They are never stored on the server, and the GitHub token is kept only in your browser if you choose to remember it.
+- **Visit counts** (optional, see *Private insights page*) are anonymous: page, feature used, rough location, device and source, stored in Upstash Redis for about 3 months.
 
 ## Tech stack
 
@@ -48,8 +49,21 @@ npm run dev                  # http://localhost:3000
 | `AI_RATE_LIMIT_PER_HOUR` | Per-IP limit on AI requests. |
 | `NEXT_PUBLIC_SITE_URL` | Canonical URL for share previews (defaults to the Vercel URL). |
 | `NEXT_PUBLIC_MAX_PROJECT_SIZE` | Maximum project size accepted by the API, in bytes (default 5 MB). |
+| `ADMIN_PATH`, `ADMIN_PASSWORD` | Turn on the private insights page at `/insights/<ADMIN_PATH>` (see below). |
+| `STATS_TIMEZONE` | Time zone for the insights page's days, e.g. `Asia/Kolkata` (default UTC). |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis for visit counts on the live site. Vercel adds these when you connect the database (`UPSTASH_REDIS_REST_URL`/`_TOKEN` also work). |
 
 Without any key, the built-in designer still generates and edits splashes.
+
+### Private insights page (optional)
+
+Anonymous visit counts for the site owner: visitors, where they came from, country and device, which templates they open, AI designs, saves and exports, and a live activity feed. It never stores names, emails, IP addresses or what people type, and skips bots and anyone with Do Not Track, Global Privacy Control or the opt-out on the Privacy page.
+
+1. In Vercel, open the project, go to **Storage → Create Database → Upstash for Redis** (free plan) and connect it to the project.
+2. Add `ADMIN_PATH` (a random 8+ character string) and `ADMIN_PASSWORD` (10+ characters) under **Settings → Environment Variables**, plus `STATS_TIMEZONE` if you like, then redeploy.
+3. Open `https://<your-site>/insights/<ADMIN_PATH>` and log in. Any other address under `/insights` is a normal 404.
+
+In development the counts are kept in memory, so testing never writes to the real database.
 
 ## Scripts
 

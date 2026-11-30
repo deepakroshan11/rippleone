@@ -6,6 +6,7 @@ import {
   connectionSnapshot, rememberToken, savedToken, setConnection, subscribeConnection, type RepoSummary,
 } from '@/lib/github/connection';
 import type { RepoListItem } from '@/lib/github/repo';
+import { track } from '@/lib/stats/client';
 
 /** GitHub's mark, for the "connect GitHub" button (allowed by GitHub's logo guidelines). */
 export function GitHubMark({ size = 14 }: { size?: number }) {
@@ -108,6 +109,7 @@ export function GitHubConnect({ onMakeSplash, onAsk }: Props) {
     try {
       const { summary } = await call<{ summary: RepoSummary }>({ token: token.trim(), repo: fullName });
       setDraft(summary); setStep('review');
+      track('github');
     } catch (e) { setError((e as Error).message); setStep('pick'); }
   }
 

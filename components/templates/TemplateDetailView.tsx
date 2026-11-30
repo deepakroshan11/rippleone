@@ -10,6 +10,7 @@ import { TemplateMotionPlayer } from '@/components/templates/TemplateMotionPlaye
 import { AppShell } from '@/components/shell/AppShell';
 import { TYPE_COLOR } from '@/components/studio/TimelinePanel';
 import { applyOperations } from '@/lib/engine/apply-operations';
+import { track } from '@/lib/stats/client';
 
 const SUGGESTIONS = [
   'Change the brand colour to emerald',
@@ -45,10 +46,12 @@ export function TemplateDetailView({ template }: { template: TemplateDefinition 
         setModified(true);
         setPlayerKey(k => k + 1);
         setNote({ ok: true, text: data.explanation || `Made ${data.operations.length} changes.` });
+        track('ai_edit');
       } else {
         setNote({ ok: true, text: 'Nothing needed to change.' });
       }
     } catch (e) {
+      track('ai_error', { mode: 'template' });
       setNote({ ok: false, text: (e as Error).message });
     } finally {
       setBusy(false);

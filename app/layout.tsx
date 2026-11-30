@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { LAUNCH_SCRIPT } from '@/lib/shell/launch';
+import { StatsTracker } from '@/components/shell/StatsTracker';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://rippleone.vercel.app'),
@@ -47,6 +48,7 @@ export default function RootLayout({
       </head>
       <body>
         {children}
+        <StatsTracker />
       </body>
     </html>
   );

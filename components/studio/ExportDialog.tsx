@@ -9,6 +9,7 @@ import { createZip } from '@/lib/zip';
 import { buildLottie } from '@/lib/export/lottie';
 import { buildNativeSplash, flutterNativeIcons, NATIVE_README, splashColor } from '@/lib/export/native-splash';
 import { flutterFiles } from '@/lib/export/flutter';
+import { track } from '@/lib/stats/client';
 
 type Kind = 'video' | 'lottie' | 'flutter' | 'native' | 'bundle' | 'png' | 'html' | 'react' | 'json';
 
@@ -115,6 +116,7 @@ Animated splash screen exported from RippleOne (${project.canvas.width}×${proje
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Export failed');
         download(await res.blob(), kind === 'html' ? `${name}.html` : `${name}.tsx`);
       }
+      track('export', { format: kind });
       onClose();
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setError((e as Error).message);

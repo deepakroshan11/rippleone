@@ -23,6 +23,7 @@ import { DesignPanel } from '@/components/studio/DesignPanel';
 import { ContextBar } from '@/components/studio/ContextBar';
 import { DesignColoursContext } from '@/components/studio/ColorWheel';
 import { getConnection } from '@/lib/github/connection';
+import { track } from '@/lib/stats/client';
 
 /** A splash made from a connected GitHub repo uses the app's real icon (asked for by the home page). */
 function withRepoLogo(p: Project): Project {
@@ -294,6 +295,7 @@ export default function Editor({ initialProject, initialPanel = 'layers', initia
     try {
       localStorage.setItem(`project-${project.id}`, JSON.stringify({ ...project, updatedAt: new Date().toISOString() }));
       setSaved(true);
+      track('save');
       setTimeout(() => setSaved(false), 2800);
     } catch (e) {
       alert(`Could not save: ${(e as Error).message}`);
